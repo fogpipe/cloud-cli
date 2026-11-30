@@ -1221,7 +1221,24 @@ func printBillingDetails(d *client.BillingDetails) {
 	fmt.Printf("%s %s\n", d.PostalCode, d.City)
 	fmt.Println(d.Country)
 	if d.VATNumber != "" {
-		fmt.Println("VAT number: " + d.VATNumber)
+		status := map[string]string{
+			"confirmed":     "confirmed by the EU's VAT register",
+			"not_confirmed": "not confirmed by the EU's VAT register",
+			"unchecked":     "not checked yet",
+		}[d.VATNumberStatus]
+		if status == "" {
+			status = d.VATNumberStatus
+		}
+		fmt.Printf("VAT number: %s (%s)\n", d.VATNumber, status)
+		if d.VATRegisteredName != "" {
+			fmt.Println("Registered as: " + d.VATRegisteredName)
+		}
+	}
+	switch d.VATTreatment {
+	case "reverse_charge":
+		fmt.Println("Invoices carry no VAT: reverse charge.")
+	case "standard":
+		fmt.Println("Invoices carry Swedish VAT.")
 	}
 }
 

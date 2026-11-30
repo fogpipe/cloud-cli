@@ -592,6 +592,19 @@ type BillingDetails struct {
 	// VATNumber is a business's VAT number with its country prefix, where it
 	// has one. An individual has none.
 	VATNumber string `json:"vat_number,omitempty"`
+	// VATNumberStatus says whether the EU's VAT register (VIES) confirms the
+	// VAT number: "unchecked" until it has answered, then "confirmed" or
+	// "not_confirmed". Empty with no VAT number.
+	VATNumberStatus string `json:"vat_number_status,omitempty"`
+	// VATCheckedAt is when the register last answered for this number.
+	VATCheckedAt *time.Time `json:"vat_checked_at,omitempty"`
+	// VATRegisteredName is the name the register holds for the number, where
+	// its member state gives one.
+	VATRegisteredName string `json:"vat_registered_name,omitempty"`
+	// VATTreatment is how invoices carry VAT: "reverse_charge" for a business
+	// in another EU member state whose VAT number is confirmed, "standard"
+	// (Swedish VAT) for everyone else. Empty until the details are set.
+	VATTreatment string `json:"vat_treatment,omitempty"`
 	// UpdatedAt is when the details were last set, nil until they are.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
