@@ -1238,7 +1238,11 @@ func printBillingDetails(d *client.BillingDetails) {
 	case "reverse_charge":
 		fmt.Println("Invoices carry no VAT: reverse charge.")
 	case "standard":
-		fmt.Println("Invoices carry Swedish VAT.")
+		if d.VATReverseChargeOnceConfirmed {
+			fmt.Println("Invoices carry Swedish VAT until the VAT number is confirmed, then none: reverse charge. An invoice issued before then keeps its VAT.")
+		} else {
+			fmt.Println("Invoices carry Swedish VAT.")
+		}
 	}
 }
 

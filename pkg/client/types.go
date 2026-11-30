@@ -605,6 +605,11 @@ type BillingDetails struct {
 	// in another EU member state whose VAT number is confirmed, "standard"
 	// (Swedish VAT) for everyone else. Empty until the details are set.
 	VATTreatment string `json:"vat_treatment,omitempty"`
+	// VATReverseChargeOnceConfirmed says the treatment is "standard" only
+	// because the VAT number is still unchecked: once the register confirms
+	// it, invoices are reverse charge. An invoice issued before then keeps
+	// its VAT.
+	VATReverseChargeOnceConfirmed bool `json:"vat_reverse_charge_once_confirmed,omitempty"`
 	// UpdatedAt is when the details were last set, nil until they are.
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
 }
