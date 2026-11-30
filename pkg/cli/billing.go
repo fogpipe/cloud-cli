@@ -1125,6 +1125,106 @@ var billingPaymentMethodDeleteCmd = &cobra.Command{
 	},
 }
 
+// billingDetailsCmd is hidden for the reason billingPaymentMethodCmd is: the
+// details go on invoices only for the organizations that pay by card.
+var billingDetailsCmd = &cobra.Command{
+	Use:    "details",
+	Short:  "Show or set who invoices are made out to",
+	Hidden: true,
+	Long: `Who the organization's invoices are made out to: a business or a private
+individual, the legal name, the address, and a business's VAT number.
+
+Reading needs a billing role; setting needs billing.admin. An invoice already
+issued keeps the details it was issued with.`,
+}
+
+var billingDetailsShowCmd = &cobra.Command{
+	Use:   "show",
+	Short: "Show who invoices are made out to",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		orgID, err := resolveOrgID(cmd)
+		if err != nil {
+			return err
+		}
+		c := getClient()
+		var d *client.BillingDetails
+		withSpinner("Fetching billing details...", func() {
+			d, err = c.GetBillingDetails(cmd.Context(), orgID)
+		})
+		if err != nil {
+			return err
+		}
+		if isStructured(rootCmd.Flag("output").Value.String()) {
+			render(nil, nil, d)
+			return nil
+		}
+		printBillingDetails(d)
+		return nil
+	},
+}
+
+var billingDetailsSetCmd = &cobra.Command{
+	Use:   "set",
+	Short: "Set who invoices are made out to",
+	Example: `  fpcloud billing details set --type business --name "Example AB" \
+    --address "Storgatan 1" --postal-code "211 34" --city Malmö --country SE \
+    --vat-number SE556000000001
+  fpcloud billing details set --type individual --name "Anna Andersson" \
+    --address "Storgatan 1" --postal-code "211 34" --city Malmö --country SE`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		orgID, err := resolveOrgID(cmd)
+		if err != nil {
+			return err
+		}
+		flag := func(name string) string {
+			v, _ := cmd.Flags().GetString(name)
+			return v
+		}
+		req := client.SetBillingDetailsRequest{
+			AccountType:  flag("type"),
+			LegalName:    flag("name"),
+			AddressLine1: flag("address"),
+			AddressLine2: flag("address2"),
+			PostalCode:   flag("postal-code"),
+			City:         flag("city"),
+			Country:      flag("country"),
+			VATNumber:    flag("vat-number"),
+		}
+		c := getClient()
+		var d *client.BillingDetails
+		withSpinner("Saving billing details...", func() {
+			d, err = c.SetBillingDetails(cmd.Context(), orgID, req)
+		})
+		if err != nil {
+			return err
+		}
+		if isStructured(rootCmd.Flag("output").Value.String()) {
+			render(nil, nil, d)
+			return nil
+		}
+		printBillingDetails(d)
+		return nil
+	},
+}
+
+// printBillingDetails prints the details as an invoice's address block reads.
+func printBillingDetails(d *client.BillingDetails) {
+	if d.AccountType == "" {
+		fmt.Println("No billing details set. `fpcloud billing details set` to set them.")
+		return
+	}
+	fmt.Printf("%s (%s)\n", d.LegalName, d.AccountType)
+	fmt.Println(d.AddressLine1)
+	if d.AddressLine2 != "" {
+		fmt.Println(d.AddressLine2)
+	}
+	fmt.Printf("%s %s\n", d.PostalCode, d.City)
+	fmt.Println(d.Country)
+	if d.VATNumber != "" {
+		fmt.Println("VAT number: " + d.VATNumber)
+	}
+}
+
 // printPaymentMethod says how the organization pays, in the terms a billing
 // admin acts on.
 func printPaymentMethod(pm *client.PaymentMethod) {
@@ -1190,11 +1290,20 @@ func init() {
 	billingPaymentMethodSetCmd.Flags().BoolP("yes", "y", false, "Agree to the mandate without the prompt")
 	billingPaymentMethodDeleteCmd.Flags().BoolP("yes", "y", false, "Skip the confirmation prompt")
 	billingPaymentMethodCmd.AddCommand(billingPaymentMethodShowCmd, billingPaymentMethodSetCmd, billingPaymentMethodDeleteCmd)
+	billingDetailsSetCmd.Flags().String("type", "", "business or individual")
+	billingDetailsSetCmd.Flags().String("name", "", "The company's registered name, or the individual's name")
+	billingDetailsSetCmd.Flags().String("address", "", "Street address")
+	billingDetailsSetCmd.Flags().String("address2", "", "Second address line")
+	billingDetailsSetCmd.Flags().String("postal-code", "", "Postal code")
+	billingDetailsSetCmd.Flags().String("city", "", "City")
+	billingDetailsSetCmd.Flags().String("country", "", "Two-letter code of an EU member state, such as SE")
+	billingDetailsSetCmd.Flags().String("vat-number", "", "A business's VAT number with its country prefix, such as SE556000000001")
+	billingDetailsCmd.AddCommand(billingDetailsShowCmd, billingDetailsSetCmd)
 	billingCreditRequestCmd.Flags().String("note", "", "why, for the operator who answers")
 	billingCreditCmd.AddCommand(billingCreditRequestCmd, billingCreditRequestsCmd)
 
 	billingPricesCmd.Flags().Bool("published", false, "Show the public price list rather than your org's own rates")
-	billingCmd.AddCommand(billingCostCmd, billingPricesCmd, billingInvoicesCmd, billingCreditCmd, billingBudgetCmd, billingPaymentMethodCmd)
+	billingCmd.AddCommand(billingCostCmd, billingPricesCmd, billingInvoicesCmd, billingCreditCmd, billingBudgetCmd, billingPaymentMethodCmd, billingDetailsCmd)
 	rootCmd.AddCommand(billingCmd)
 }
 

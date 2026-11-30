@@ -575,6 +575,41 @@ type PaymentMethod struct {
 	StopsWithoutCard bool `json:"stops_without_card,omitempty"`
 }
 
+// BillingDetails is who an organization's invoices are made out to: whether
+// it is a business or a private individual, its legal name and address, and
+// a business's VAT number. Empty until a billing admin sets it.
+type BillingDetails struct {
+	// AccountType is "business" or "individual", empty until set.
+	AccountType string `json:"account_type,omitempty"`
+	// LegalName is the company's registered name, or the individual's name.
+	LegalName    string `json:"legal_name,omitempty"`
+	AddressLine1 string `json:"address_line1,omitempty"`
+	AddressLine2 string `json:"address_line2,omitempty"`
+	PostalCode   string `json:"postal_code,omitempty"`
+	City         string `json:"city,omitempty"`
+	// Country is the two-letter code of an EU member state.
+	Country string `json:"country,omitempty"`
+	// VATNumber is a business's VAT number with its country prefix, where it
+	// has one. An individual has none.
+	VATNumber string `json:"vat_number,omitempty"`
+	// UpdatedAt is when the details were last set, nil until they are.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+}
+
+// SetBillingDetailsRequest sets who an organization's invoices are made out
+// to. Every field but AddressLine2 and VATNumber is required; a VAT number is
+// for a business only and carries its country's prefix.
+type SetBillingDetailsRequest struct {
+	AccountType  string `json:"account_type"`
+	LegalName    string `json:"legal_name"`
+	AddressLine1 string `json:"address_line1"`
+	AddressLine2 string `json:"address_line2,omitempty"`
+	PostalCode   string `json:"postal_code"`
+	City         string `json:"city"`
+	Country      string `json:"country"`
+	VATNumber    string `json:"vat_number,omitempty"`
+}
+
 // Card is a stored card, as much of it as the platform keeps: the brand, the
 // last four digits and the month it expires (YYYY-MM).
 type Card struct {

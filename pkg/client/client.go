@@ -1255,6 +1255,35 @@ func (c *Client) DeletePaymentMethod(ctx context.Context, orgID string) error {
 	return c.do(httpReq, nil)
 }
 
+// GetBillingDetails returns who an org's invoices are made out to, empty
+// until set. Requires a billing role.
+func (c *Client) GetBillingDetails(ctx context.Context, orgID string) (*BillingDetails, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/billing/details", nil)
+	if err != nil {
+		return nil, err
+	}
+	var d BillingDetails
+	if err := c.do(httpReq, &d); err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
+// SetBillingDetails sets who an org's invoices are made out to, replacing
+// what was there. An invoice already issued keeps the details it was issued
+// with. Requires billing.admin.
+func (c *Client) SetBillingDetails(ctx context.Context, orgID string, req SetBillingDetailsRequest) (*BillingDetails, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPut, "/api/v1/orgs/"+orgID+"/billing/details", req)
+	if err != nil {
+		return nil, err
+	}
+	var d BillingDetails
+	if err := c.do(httpReq, &d); err != nil {
+		return nil, err
+	}
+	return &d, nil
+}
+
 // DeleteProject accepts a project's deletion and returns it in `deleting`.
 //
 // The teardown continues server-side after this returns: emptying a project's
