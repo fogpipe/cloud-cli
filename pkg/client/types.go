@@ -569,6 +569,10 @@ type PaymentMethod struct {
 	// Mandate is the text a billing admin agrees to by storing a card. A
 	// SetPaymentMethod names the version it showed.
 	Mandate *Mandate `json:"mandate,omitempty"`
+	// StopsWithoutCard says that with no card stored the organization is
+	// stopped when its credit is used up: a stored card is what keeps it
+	// running past the credit, and removing the card brings the stop back.
+	StopsWithoutCard bool `json:"stops_without_card,omitempty"`
 }
 
 // Card is a stored card, as much of it as the platform keeps: the brand, the

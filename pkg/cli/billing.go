@@ -1141,6 +1141,13 @@ func printPaymentMethod(pm *client.PaymentMethod) {
 		fmt.Printf("Card: %s ending %s, expires %s (stored %s)\n",
 			pm.Card.Brand, pm.Card.Last4, pm.Card.Expiry, pm.Card.Since.Format("2006-01-02"))
 	}
+	if pm.StopsWithoutCard {
+		if pm.Card == nil {
+			fmt.Println("With a card the organization keeps running when its credit is used up, and what it uses above the credit is invoiced.")
+		} else {
+			fmt.Println("Without a card the organization stops when its credit is used up, at once if none is left.")
+		}
+	}
 	if s := pm.Setup; s != nil {
 		switch s.Status {
 		case "creating", "open", "pending", "authorized":
