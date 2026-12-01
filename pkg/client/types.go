@@ -668,9 +668,27 @@ type Invoice struct {
 	PeriodEnd        time.Time `json:"period_end"`
 	Status           string    `json:"status"` // finalized, void
 	Currency         string    `json:"currency"`
-	// One amount, summed from the lines. No subtotal or tax: VAT is #115 and
-	// arrives with the code that computes it.
+	// Total is the sum of the lines, excluding VAT.
 	Total string `json:"total"`
+	// Issued says the month was issued as an invoice: "invoice" for a
+	// numbered one, "test" for the document of an account that pays in test
+	// mode, which has no number and is not an invoice. Absent on a statement,
+	// and then every field down to SEKRateDate is absent with it.
+	Issued   string     `json:"issued,omitempty"`
+	Number   string     `json:"number,omitempty"`
+	IssuedAt *time.Time `json:"issued_at,omitempty"`
+	// VATTreatment is "standard" or "reverse_charge", as the account was
+	// when the invoice was issued; VATRate the percentage, VAT its amount
+	// and Due what is to be paid, Total plus VAT.
+	VATTreatment string `json:"vat_treatment,omitempty"`
+	VATRate      string `json:"vat_rate,omitempty"`
+	VAT          string `json:"vat,omitempty"`
+	Due          string `json:"due,omitempty"`
+	// VATSEK is the VAT in SEK where Swedish VAT is charged, at SEKRate, the
+	// European Central Bank's reference rate of SEKRateDate.
+	VATSEK      string `json:"vat_sek,omitempty"`
+	SEKRate     string `json:"sek_rate,omitempty"`
+	SEKRateDate string `json:"sek_rate_date,omitempty"`
 	// Credit is what the credit line took off this invoice, as a
 	// positive amount; absent on an invoice with no credit line. Usage at
 	// the organization's rates is Total plus Credit.

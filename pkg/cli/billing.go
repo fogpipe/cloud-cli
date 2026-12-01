@@ -580,9 +580,10 @@ billed by project, resource and type, any of them combined into one table,
 the way billing cost does for a window; late usage from an earlier month is
 in it, under its own month with --by month.
 
---pdf writes the invoice as a statement to a file: the totals and the lines
-as billed, the document to forward to your bookkeeping. It is a statement,
-not a tax invoice.
+--pdf writes the month's document to a file: the totals and the lines as
+billed, the document to forward to your bookkeeping. A month issued as an
+invoice is written exactly as it was issued, with its number, the seller and
+buyer and the VAT. Any other month is a statement, not a tax invoice.
 
   fpcloud billing invoices
   fpcloud billing invoices 2a11900f-4773-47ce-8b6e-7182e628fdbf
@@ -628,39 +629,68 @@ not a tax invoice.
 // invoiceRows lists the invoices, and when any carries a credit
 // says per month what the usage cost, what the credit took off and what is
 // due, since under a credit the total alone reads as a run of zeros. With no
-// credited invoice the list stays a total.
+// credited invoice the list stays a total. When any month was issued as an
+// invoice the list names each one's, and the amount is what is to be paid,
+// VAT included.
 func invoiceRows(invoices []*client.Invoice) ([]string, [][]string) {
-	credited := false
+	credited, issued := false, false
 	for _, inv := range invoices {
-		if inv.Credit != "" {
-			credited = true
-			break
-		}
+		credited = credited || inv.Credit != ""
+		issued = issued || inv.Issued != ""
 	}
+	head := []string{"PERIOD", "STATUS"}
+	if issued {
+		head = append(head, "INVOICE")
+	}
+	if credited {
+		head = append(head, "USAGE", "CREDIT", "DUE")
+	} else if issued {
+		head = append(head, "DUE")
+	} else {
+		head = append(head, "TOTAL")
+	}
+	head = append(head, "ID")
 	rows := make([][]string, len(invoices))
 	for i, inv := range invoices {
-		period := inv.PeriodStart.UTC().Format("2006-01")
-		if !credited {
-			rows[i] = []string{period, inv.Status, inv.Total + " " + inv.Currency, inv.ID}
-			continue
+		row := []string{inv.PeriodStart.UTC().Format("2006-01"), inv.Status}
+		if issued {
+			row = append(row, invoiceName(inv))
 		}
-		credit := inv.Credit
-		if credit == "" {
-			credit = "0.00"
-		}
-		usage := new(big.Rat)
-		if t, ok := new(big.Rat).SetString(inv.Total); ok {
-			if c, ok := new(big.Rat).SetString(credit); ok {
-				usage = t.Add(t, c)
+		if credited {
+			credit := inv.Credit
+			if credit == "" {
+				credit = "0.00"
 			}
+			usage := new(big.Rat)
+			if t, ok := new(big.Rat).SetString(inv.Total); ok {
+				if c, ok := new(big.Rat).SetString(credit); ok {
+					usage = t.Add(t, c)
+				}
+			}
+			row = append(row, usage.FloatString(2)+" "+inv.Currency, "-"+formatAmount(credit)+" "+inv.Currency)
 		}
-		rows[i] = []string{period, inv.Status, usage.FloatString(2) + " " + inv.Currency,
-			"-" + formatAmount(credit) + " " + inv.Currency, inv.Total + " " + inv.Currency, inv.ID}
+		rows[i] = append(row, invoiceDue(inv)+" "+inv.Currency, inv.ID)
 	}
-	if !credited {
-		return []string{"PERIOD", "STATUS", "TOTAL", "ID"}, rows
+	return head, rows
+}
+
+// invoiceName is what a month was issued as: its invoice number, "test" for
+// the document of an account that pays in test mode, nothing for a
+// statement.
+func invoiceName(inv *client.Invoice) string {
+	if inv.Issued == "test" {
+		return "test"
 	}
-	return []string{"PERIOD", "STATUS", "USAGE", "CREDIT", "DUE", "ID"}, rows
+	return inv.Number
+}
+
+// invoiceDue is what is to be paid: an issued invoice's total with its VAT,
+// a statement's total.
+func invoiceDue(inv *client.Invoice) string {
+	if inv.Due != "" {
+		return inv.Due
+	}
+	return inv.Total
 }
 
 var billingCreditCmd = &cobra.Command{
@@ -854,7 +884,25 @@ func showInvoice(cmd *cobra.Command, c *client.Client, orgID, invoiceID string) 
 	renderTable([]string{"MONTH", "PROJECT", "RESOURCE", "QUANTITY", "UNIT", "UNIT PRICE", "AMOUNT"}, rows)
 
 	fmt.Printf("\n  %s — %s\n", inv.PeriodStart.UTC().Format("2006-01-02"), inv.PeriodEnd.UTC().Format("2006-01-02"))
-	fmt.Printf("  Total: %s %s (%s)\n", inv.Total, inv.Currency, inv.Status)
+	if inv.Issued == "" {
+		fmt.Printf("  Total: %s %s (%s)\n", inv.Total, inv.Currency, inv.Status)
+		return nil
+	}
+	if inv.Number != "" {
+		fmt.Printf("  Invoice %s\n", inv.Number)
+	} else {
+		fmt.Println("  Test document, not an invoice: the organization pays in test mode and nothing here is owed")
+	}
+	fmt.Printf("  Total excluding VAT: %s %s (%s)\n", inv.Total, inv.Currency, inv.Status)
+	vat := "VAT " + inv.VATRate + "%"
+	if inv.VATTreatment == "reverse_charge" {
+		vat += ", reverse charge"
+	}
+	fmt.Printf("  %s: %s %s\n", vat, inv.VAT, inv.Currency)
+	if inv.VATSEK != "" {
+		fmt.Printf("  VAT in SEK: %s (ECB rate %s of %s)\n", inv.VATSEK, inv.SEKRate, inv.SEKRateDate)
+	}
+	fmt.Printf("  To pay: %s %s\n", inv.Due, inv.Currency)
 	return nil
 }
 
@@ -888,7 +936,7 @@ func showInvoiceUsage(cmd *cobra.Command, c *client.Client, orgID, invoiceID, by
 func saveInvoiceStatement(cmd *cobra.Command, c *client.Client, orgID, invoiceID, path string) error {
 	var body io.ReadCloser
 	var err error
-	withSpinner("Fetching statement...", func() {
+	withSpinner("Fetching the document...", func() {
 		body, err = c.InvoiceStatement(cmd.Context(), orgID, invoiceID)
 	})
 	if err != nil {
