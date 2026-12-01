@@ -98,7 +98,7 @@ var upgradeCmd = &cobra.Command{
 			_ = os.Remove(tmp)
 			return fmt.Errorf("chmod: %w", err)
 		}
-		if err := os.Rename(tmp, exePath); err != nil {
+		if err := replaceExecutable(tmp, exePath); err != nil {
 			_ = os.Remove(tmp)
 			return fmt.Errorf("install to %s (need write permission?): %w", exePath, err)
 		}

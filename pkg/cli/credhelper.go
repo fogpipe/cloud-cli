@@ -157,11 +157,13 @@ func ensureDockerCredentialHelper() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	link := filepath.Join(filepath.Dir(exe), dockerCredHelperPrefix+dockerCredHelperName)
+	link := filepath.Join(filepath.Dir(exe), dockerCredHelperPrefix+dockerCredHelperName+executableSuffix)
 	if target, err := os.Readlink(link); err != nil || target != exe {
 		_ = os.Remove(link) // replace a stale link/file
 		if err := os.Symlink(exe, link); err != nil {
-			return link, err
+			if err := os.Link(exe, link); err != nil {
+				return link, err
+			}
 		}
 	}
 	found, err := exec.LookPath(dockerCredHelperPrefix + dockerCredHelperName)

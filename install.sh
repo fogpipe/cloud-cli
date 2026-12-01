@@ -30,7 +30,8 @@ os=$(uname -s)
 case "$os" in
   Darwin) os=darwin ;;
   Linux)  os=linux ;;
-  *) err "unsupported OS: $os (fpcloud ships macOS and Linux binaries)" ;;
+  MINGW*|MSYS*|CYGWIN*) err "on Windows, install from PowerShell: irm https://raw.githubusercontent.com/${REPO}/main/install.ps1 | iex" ;;
+  *) err "unsupported OS: $os (fpcloud ships macOS, Linux and Windows binaries)" ;;
 esac
 arch=$(uname -m)
 case "$arch" in

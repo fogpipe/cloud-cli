@@ -13,6 +13,15 @@ curl -fsSL https://raw.githubusercontent.com/fogpipe/cloud-cli/main/install.sh |
 
 Pin a version or install location with `FPCLOUD_VERSION` / `FPCLOUD_INSTALL_DIR`.
 
+### PowerShell (Windows)
+
+```powershell
+irm https://raw.githubusercontent.com/fogpipe/cloud-cli/main/install.ps1 | iex
+```
+
+It installs to `%LOCALAPPDATA%\Programs\fpcloud` and adds that to your PATH. The
+same `FPCLOUD_VERSION` / `FPCLOUD_INSTALL_DIR` overrides apply.
+
 ### Homebrew
 
 ```sh
@@ -44,7 +53,7 @@ Update through the channel you installed from:
 
 | Installed with | Update with |
 | --- | --- |
-| the shell script | `fpcloud upgrade` |
+| the shell or PowerShell script | `fpcloud upgrade` |
 | Homebrew | `brew upgrade fpcloud` |
 | a Nix flake input | `nix flake update fpcloud`, then re-enter the dev shell |
 | `nix profile install` | `nix profile upgrade fpcloud` |
