@@ -1230,9 +1230,6 @@ func printBillingDetails(d *client.BillingDetails) {
 			status = d.VATNumberStatus
 		}
 		fmt.Printf("VAT number: %s (%s)\n", d.VATNumber, status)
-		if d.VATRegisteredName != "" {
-			fmt.Println("Registered as: " + d.VATRegisteredName)
-		}
 	}
 	switch d.VATTreatment {
 	case "reverse_charge":

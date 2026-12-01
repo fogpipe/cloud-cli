@@ -598,9 +598,6 @@ type BillingDetails struct {
 	VATNumberStatus string `json:"vat_number_status,omitempty"`
 	// VATCheckedAt is when the register last answered for this number.
 	VATCheckedAt *time.Time `json:"vat_checked_at,omitempty"`
-	// VATRegisteredName is the name the register holds for the number, where
-	// its member state gives one.
-	VATRegisteredName string `json:"vat_registered_name,omitempty"`
 	// VATTreatment is how invoices carry VAT: "reverse_charge" for a business
 	// in another EU member state whose VAT number is confirmed, "standard"
 	// (Swedish VAT) for everyone else. Empty until the details are set.
