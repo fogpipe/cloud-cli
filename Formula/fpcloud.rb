@@ -8,28 +8,28 @@
 class Fpcloud < Formula
   desc "Fogpipe Cloud CLI — deploy apps, manage databases, domains, and object storage"
   homepage "https://github.com/fogpipe/cloud-cli"
-  version "0.298.0"
+  version "0.298.1"
   license "Apache-2.0"
 
   on_macos do
     on_arm do
       url "https://github.com/fogpipe/cloud-cli/releases/download/v#{version}/fpcloud-darwin-arm64"
-      sha256 "137dd4f5c3416314cbc14c622c684f519e0ba29d782770d9b3e62dbb36d490e6"
+      sha256 "bc9e82c03caa2d534f177944e38ebd2ea46477f0150e8369326b4d28c0a95d17"
     end
     on_intel do
       url "https://github.com/fogpipe/cloud-cli/releases/download/v#{version}/fpcloud-darwin-amd64"
-      sha256 "36865203d1566fdf43512ace6907384a8c899a3f25d898e53a62e3b45b32d117"
+      sha256 "c2a3e772cf837e2dc29b16ebefb3b77843fbfbe0a5ce0262624183bcad78f1b1"
     end
   end
 
   on_linux do
     on_arm do
       url "https://github.com/fogpipe/cloud-cli/releases/download/v#{version}/fpcloud-linux-arm64"
-      sha256 "1337a2069807a392a1eff9af156ce4ed13960efbc67ed7587967c7ba4e0a7aa2"
+      sha256 "b74f1c12ca64124c2cdff8960a02a7624dc8c3e1cef29c47fa2f45ade665bf38"
     end
     on_intel do
       url "https://github.com/fogpipe/cloud-cli/releases/download/v#{version}/fpcloud-linux-amd64"
-      sha256 "268338a39ec2944be4ae20975186a1724d7b2ae1f2eabf0985d2f6cb178cf869"
+      sha256 "fac20fefb67209efecf12ffba6d44cba65e653358d4322f7c089720111335883"
     end
   end
 
