@@ -713,9 +713,9 @@ type Invoice struct {
 	PaidAt        *time.Time `json:"paid_at,omitempty"`
 	UnpaidSince   *time.Time `json:"unpaid_since,omitempty"`
 	SuspendsOn    *time.Time `json:"suspends_on,omitempty"`
-	Credit      string     `json:"credit,omitempty"`
-	FinalizedAt *time.Time `json:"finalized_at,omitempty"`
-	CreatedAt   time.Time  `json:"created_at"`
+	Credit        string     `json:"credit,omitempty"`
+	FinalizedAt   *time.Time `json:"finalized_at,omitempty"`
+	CreatedAt     time.Time  `json:"created_at"`
 	// Lines is populated only when fetching a single invoice.
 	Lines []*InvoiceLineItem `json:"lines,omitempty"`
 }
