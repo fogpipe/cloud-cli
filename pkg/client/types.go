@@ -650,6 +650,12 @@ type Mandate struct {
 	Text    string `json:"text"`
 }
 
+// InvoicePayment is the answer to paying an invoice: where the person
+// completes the payment, on the payment provider's page.
+type InvoicePayment struct {
+	CheckoutURL string `json:"checkout_url"`
+}
+
 // SetPaymentMethodRequest starts storing a card. Consent is the version of the
 // mandate text the caller showed and the billing admin agreed to; a version
 // that is not the current one is refused.
@@ -692,6 +698,21 @@ type Invoice struct {
 	// Credit is what the credit line took off this invoice, as a
 	// positive amount; absent on an invoice with no credit line. Usage at
 	// the organization's rates is Total plus Credit.
+	// DueBy is how an issued invoice is paid, decided when it is issued:
+	// "card", charged to the stored card on ChargeOn, or "pay_now", paid on
+	// the invoice's page by then. ChargeOn is that day (YYYY-MM-DD), three
+	// days after issue. Both empty on a statement.
+	DueBy    string `json:"due_by,omitempty"`
+	ChargeOn string `json:"charge_on,omitempty"`
+	// PaymentStatus is "scheduled" until ChargeOn, "processing" while a
+	// payment is in flight, "paid", or "unpaid" once the charge failed or
+	// the day passed with nothing paid. PaidAt is when it was paid,
+	// UnpaidSince when it was first found unpaid, and SuspendsOn when the
+	// organization is suspended if it is still unpaid. Empty on a statement.
+	PaymentStatus string     `json:"payment_status,omitempty"`
+	PaidAt        *time.Time `json:"paid_at,omitempty"`
+	UnpaidSince   *time.Time `json:"unpaid_since,omitempty"`
+	SuspendsOn    *time.Time `json:"suspends_on,omitempty"`
 	Credit      string     `json:"credit,omitempty"`
 	FinalizedAt *time.Time `json:"finalized_at,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`

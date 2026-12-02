@@ -1246,6 +1246,23 @@ func (c *Client) SetPaymentMethod(ctx context.Context, orgID string, req SetPaym
 	return &pm, nil
 }
 
+// PayInvoice starts a card payment of an issued invoice on the payment
+// provider's checkout, or continues the one already open for it: the answer's
+// CheckoutURL is where it is completed. For an invoice whose card charge
+// failed, or one issued with no card stored. Requires billing.admin, and a
+// person rather than a service account.
+func (c *Client) PayInvoice(ctx context.Context, orgID, invoiceID string) (*InvoicePayment, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/orgs/"+orgID+"/billing/invoices/"+invoiceID+"/payments", nil)
+	if err != nil {
+		return nil, err
+	}
+	var p InvoicePayment
+	if err := c.do(httpReq, &p); err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
 // DeletePaymentMethod removes the stored card. Requires billing.admin.
 func (c *Client) DeletePaymentMethod(ctx context.Context, orgID string) error {
 	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/orgs/"+orgID+"/billing/payment-method", nil)

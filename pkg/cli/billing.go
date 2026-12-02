@@ -599,8 +599,14 @@ buyer and the VAT. Any other month is a statement, not a tax invoice.
 		c := getClient()
 		by, _ := cmd.Flags().GetString("by")
 		pdfPath, _ := cmd.Flags().GetString("pdf")
+		pay, _ := cmd.Flags().GetBool("pay")
+		if pay && (len(args) != 1 || by != "" || pdfPath != "") {
+			return fmt.Errorf("--pay pays one invoice; name it, without --by or --pdf")
+		}
 		if len(args) == 1 {
 			switch {
+			case pay:
+				return payInvoice(cmd, c, orgID, args[0])
 			case by != "" && pdfPath != "":
 				return fmt.Errorf("--by and --pdf are two readings of one invoice; ask for one")
 			case pdfPath != "":
@@ -904,6 +910,54 @@ func showInvoice(cmd *cobra.Command, c *client.Client, orgID, invoiceID string) 
 		fmt.Printf("  VAT in SEK: %s (ECB rate %s of %s)\n", inv.VATSEK, inv.SEKRate, inv.SEKRateDate)
 	}
 	fmt.Printf("  To pay: %s %s\n", inv.Due, inv.Currency)
+	if words := invoicePaymentWords(inv); words != "" {
+		fmt.Println("  " + words)
+	}
+	return nil
+}
+
+// invoicePaymentWords says how an issued invoice stands with its payment,
+// and for an unpaid one how to pay it and when the organization stops.
+func invoicePaymentWords(inv *client.Invoice) string {
+	switch inv.PaymentStatus {
+	case "paid":
+		if inv.PaidAt != nil {
+			return "Paid " + inv.PaidAt.UTC().Format("2006-01-02")
+		}
+		return "Paid"
+	case "processing":
+		return "Payment in progress"
+	case "scheduled":
+		if inv.DueBy == "card" {
+			return "The stored card is charged on " + inv.ChargeOn
+		}
+		return "No card is stored: pay by " + inv.ChargeOn + " with `fpcloud billing invoices " + inv.ID + " --pay`"
+	case "unpaid":
+		words := "Unpaid: pay with `fpcloud billing invoices " + inv.ID + " --pay`"
+		if inv.SuspendsOn != nil {
+			words += "; the organization is suspended on " + inv.SuspendsOn.UTC().Format("2006-01-02") + " if it is still unpaid"
+		}
+		return words
+	}
+	return ""
+}
+
+// payInvoice starts paying an invoice and prints where to complete it.
+func payInvoice(cmd *cobra.Command, c *client.Client, orgID, invoiceID string) error {
+	var p *client.InvoicePayment
+	var err error
+	withSpinner("Starting checkout...", func() {
+		p, err = c.PayInvoice(cmd.Context(), orgID, invoiceID)
+	})
+	if err != nil {
+		return err
+	}
+	if isStructured(rootCmd.Flag("output").Value.String()) {
+		return renderData(p)
+	}
+	fmt.Println("Pay the invoice on the payment provider's page:")
+	fmt.Println("  " + p.CheckoutURL)
+	fmt.Println("`fpcloud billing invoices " + invoiceID + "` says when it is paid.")
 	return nil
 }
 
@@ -1349,6 +1403,10 @@ func init() {
 	billingCostCmd.Flags().String("resource", "", "One app, database, job, runner or bucket, by name or id")
 	billingInvoicesCmd.Flags().String("by", "", "Read one invoice's usage by any of project, resource, type, combined, and/or month, day, hour")
 	billingInvoicesCmd.Flags().String("pdf", "", "Write one invoice as a PDF statement to this file")
+	// Paying by card is not open yet: the flag is there for the organizations
+	// it is tried with and listed for nobody.
+	billingInvoicesCmd.Flags().Bool("pay", false, "Pay one issued invoice by card, on the payment provider's page")
+	_ = billingInvoicesCmd.Flags().MarkHidden("pay")
 
 	billingBudgetSetCmd.Flags().String("amount", "", "Target spend for the period, e.g. 250 (required)")
 	billingBudgetSetCmd.Flags().String("currency", "", "Currency (default EUR)")
