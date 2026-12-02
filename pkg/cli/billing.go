@@ -599,14 +599,8 @@ buyer and the VAT. Any other month is a statement, not a tax invoice.
 		c := getClient()
 		by, _ := cmd.Flags().GetString("by")
 		pdfPath, _ := cmd.Flags().GetString("pdf")
-		pay, _ := cmd.Flags().GetBool("pay")
-		if pay && (len(args) != 1 || by != "" || pdfPath != "") {
-			return fmt.Errorf("--pay pays one invoice; name it, without --by or --pdf")
-		}
 		if len(args) == 1 {
 			switch {
-			case pay:
-				return payInvoice(cmd, c, orgID, args[0])
 			case by != "" && pdfPath != "":
 				return fmt.Errorf("--by and --pdf are two readings of one invoice; ask for one")
 			case pdfPath != "":
@@ -917,7 +911,9 @@ func showInvoice(cmd *cobra.Command, c *client.Client, orgID, invoiceID string) 
 }
 
 // invoicePaymentWords says how an issued invoice stands with its payment,
-// and for an unpaid one how to pay it and when the organization stops.
+// and for an unpaid one where it is paid and when the organization stops.
+// The CLI reads payment state and starts no payment: a payment is completed
+// in a browser, so it starts in the console.
 func invoicePaymentWords(inv *client.Invoice) string {
 	switch inv.PaymentStatus {
 	case "paid":
@@ -931,34 +927,15 @@ func invoicePaymentWords(inv *client.Invoice) string {
 		if inv.DueBy == "card" {
 			return "The stored card is charged on " + inv.ChargeOn
 		}
-		return "No card is stored: pay by " + inv.ChargeOn + " with `fpcloud billing invoices " + inv.ID + " --pay`"
+		return "No card is stored: pay it on its page in the console by " + inv.ChargeOn
 	case "unpaid":
-		words := "Unpaid: pay with `fpcloud billing invoices " + inv.ID + " --pay`"
+		words := "Unpaid: a billing admin pays it on its page in the console"
 		if inv.SuspendsOn != nil {
 			words += "; the organization is suspended on " + inv.SuspendsOn.UTC().Format("2006-01-02") + " if it is still unpaid"
 		}
 		return words
 	}
 	return ""
-}
-
-// payInvoice starts paying an invoice and prints where to complete it.
-func payInvoice(cmd *cobra.Command, c *client.Client, orgID, invoiceID string) error {
-	var p *client.InvoicePayment
-	var err error
-	withSpinner("Starting checkout...", func() {
-		p, err = c.PayInvoice(cmd.Context(), orgID, invoiceID)
-	})
-	if err != nil {
-		return err
-	}
-	if isStructured(rootCmd.Flag("output").Value.String()) {
-		return renderData(p)
-	}
-	fmt.Println("Pay the invoice on the payment provider's page:")
-	fmt.Println("  " + p.CheckoutURL)
-	fmt.Println("`fpcloud billing invoices " + invoiceID + "` says when it is paid.")
-	return nil
 }
 
 // showInvoiceUsage prints the usage one invoice billed at the grouping asked
@@ -1123,13 +1100,13 @@ var billingBudgetUnsetCmd = &cobra.Command{
 // command that answers "this organization does not pay by card".
 var billingPaymentMethodCmd = &cobra.Command{
 	Use:    "payment-method",
-	Short:  "Show, store or remove the card invoices are charged to",
+	Short:  "Show or remove the card invoices are charged to",
 	Hidden: true,
 	Long: `The card each month's invoice is charged to.
 
-A card is entered on the payment provider's own page, never here: set agrees
-to the mandate and prints the page to open. Reading needs a billing role;
-storing or removing a card needs billing.admin.`,
+A card is stored from the Billing page in the console, where it is entered on
+the payment provider's own page; nothing here starts a payment. Reading needs
+a billing role; removing a card needs billing.admin.`,
 }
 
 var billingPaymentMethodShowCmd = &cobra.Command{
@@ -1153,51 +1130,6 @@ var billingPaymentMethodShowCmd = &cobra.Command{
 			return nil
 		}
 		printPaymentMethod(pm)
-		return nil
-	},
-}
-
-var billingPaymentMethodSetCmd = &cobra.Command{
-	Use:   "set",
-	Short: "Agree to the mandate and store a card on the payment provider's page",
-	RunE: func(cmd *cobra.Command, args []string) error {
-		orgID, err := resolveOrgID(cmd)
-		if err != nil {
-			return err
-		}
-		c := getClient()
-		var pm *client.PaymentMethod
-		withSpinner("Fetching mandate...", func() {
-			pm, err = c.GetPaymentMethod(cmd.Context(), orgID)
-		})
-		if err != nil {
-			return err
-		}
-		if pm.Payments == "off" || pm.Mandate == nil {
-			return fmt.Errorf("this organization does not pay by card")
-		}
-		if yes, _ := cmd.Flags().GetBool("yes"); !yes {
-			ok, err := confirm("Store a card for this organization?", pm.Mandate.Text, "I agree")
-			if err != nil || !ok {
-				return err
-			}
-		}
-		withSpinner("Starting checkout...", func() {
-			pm, err = c.SetPaymentMethod(cmd.Context(), orgID, client.SetPaymentMethodRequest{Consent: pm.Mandate.Version})
-		})
-		if err != nil {
-			return err
-		}
-		if isStructured(rootCmd.Flag("output").Value.String()) {
-			render(nil, nil, pm)
-			return nil
-		}
-		if pm.Setup == nil || pm.Setup.CheckoutURL == "" {
-			return fmt.Errorf("no checkout was started: run `fpcloud billing payment-method show`")
-		}
-		fmt.Println("Enter the card on the payment provider's page:")
-		fmt.Println("  " + pm.Setup.CheckoutURL)
-		fmt.Println("It replaces the stored card once the checkout completes; `fpcloud billing payment-method show` says when.")
 		return nil
 	},
 }
@@ -1357,7 +1289,7 @@ func printPaymentMethod(pm *client.PaymentMethod) {
 		fmt.Println("Test mode: no money moves; use the payment provider's test cards.")
 	}
 	if pm.Card == nil {
-		fmt.Println("No card stored. `fpcloud billing payment-method set` to store one.")
+		fmt.Println("No card stored. Store one on the Billing page in the console.")
 	} else {
 		fmt.Printf("Card: %s ending %s, expires %s (stored %s)\n",
 			pm.Card.Brand, pm.Card.Last4, pm.Card.Expiry, pm.Card.Since.Format("2006-01-02"))
@@ -1403,18 +1335,13 @@ func init() {
 	billingCostCmd.Flags().String("resource", "", "One app, database, job, runner or bucket, by name or id")
 	billingInvoicesCmd.Flags().String("by", "", "Read one invoice's usage by any of project, resource, type, combined, and/or month, day, hour")
 	billingInvoicesCmd.Flags().String("pdf", "", "Write one invoice as a PDF statement to this file")
-	// Paying by card is not open yet: the flag is there for the organizations
-	// it is tried with and listed for nobody.
-	billingInvoicesCmd.Flags().Bool("pay", false, "Pay one issued invoice by card, on the payment provider's page")
-	_ = billingInvoicesCmd.Flags().MarkHidden("pay")
 
 	billingBudgetSetCmd.Flags().String("amount", "", "Target spend for the period, e.g. 250 (required)")
 	billingBudgetSetCmd.Flags().String("currency", "", "Currency (default EUR)")
 	billingBudgetSetCmd.Flags().IntSlice("alert-at", nil, "Percentages to alert at (default 50,90,100)")
 	billingBudgetCmd.AddCommand(billingBudgetShowCmd, billingBudgetSetCmd, billingBudgetUnsetCmd)
-	billingPaymentMethodSetCmd.Flags().BoolP("yes", "y", false, "Agree to the mandate without the prompt")
 	billingPaymentMethodDeleteCmd.Flags().BoolP("yes", "y", false, "Skip the confirmation prompt")
-	billingPaymentMethodCmd.AddCommand(billingPaymentMethodShowCmd, billingPaymentMethodSetCmd, billingPaymentMethodDeleteCmd)
+	billingPaymentMethodCmd.AddCommand(billingPaymentMethodShowCmd, billingPaymentMethodDeleteCmd)
 	billingDetailsSetCmd.Flags().String("type", "", "business or individual")
 	billingDetailsSetCmd.Flags().String("name", "", "The company's registered name, or the individual's name")
 	billingDetailsSetCmd.Flags().String("address", "", "Street address")
