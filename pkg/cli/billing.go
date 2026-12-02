@@ -580,8 +580,8 @@ billed by project, resource and type, any of them combined into one table,
 the way billing cost does for a window; late usage from an earlier month is
 in it, under its own month with --by month.
 
---pdf writes the month's document to a file: the totals and a line per
-meter, every project's usage of it together, the document to forward to your
+--pdf writes the month's document to a file: the totals, then each project
+with its total and a line per meter it used, the document to forward to your
 bookkeeping. A month issued as an
 invoice is written exactly as it was issued, with its number, the seller and
 buyer and the VAT. Any other month is a statement, not a tax invoice.
