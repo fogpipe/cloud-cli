@@ -479,14 +479,14 @@ type RegistryCVEPackage struct {
 }
 
 // RegistryCVE is one vulnerability the scanner found in an image, with the
-// packages it reaches the image through.
+// packages it reaches the image through. It carries the vulnerability's title
+// and no longer text: Reference links to its full description.
 type RegistryCVE struct {
-	ID          string               `json:"id"`
-	Severity    string               `json:"severity"`
-	Title       string               `json:"title,omitempty"`
-	Description string               `json:"description,omitempty"`
-	Reference   string               `json:"reference,omitempty"`
-	Packages    []RegistryCVEPackage `json:"packages"`
+	ID        string               `json:"id"`
+	Severity  string               `json:"severity"`
+	Title     string               `json:"title,omitempty"`
+	Reference string               `json:"reference,omitempty"`
+	Packages  []RegistryCVEPackage `json:"packages"`
 }
 
 // RegistryCVEList is every CVE the scanner found in one image, most severe
