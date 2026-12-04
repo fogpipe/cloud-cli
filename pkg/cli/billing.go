@@ -1166,8 +1166,8 @@ var billingDetailsCmd = &cobra.Command{
 	Use:    "details",
 	Short:  "Show or set who invoices are made out to",
 	Hidden: true,
-	Long: `Who the organization's invoices are made out to: a business or a private
-individual, the legal name, the address, and a business's VAT number.
+	Long: `Who the organization's invoices are made out to: the legal name, the
+address, and a VAT number when it is a business that has one.
 
 Reading needs a billing role; setting needs billing.admin. An invoice already
 issued keeps the details it was issued with.`,
@@ -1201,10 +1201,10 @@ var billingDetailsShowCmd = &cobra.Command{
 var billingDetailsSetCmd = &cobra.Command{
 	Use:   "set",
 	Short: "Set who invoices are made out to",
-	Example: `  fpcloud billing details set --type business --name "Example AB" \
+	Example: `  fpcloud billing details set --name "Example AB" \
     --address "Storgatan 1" --postal-code "211 34" --city Malmö --country SE \
     --vat-number SE556000000001
-  fpcloud billing details set --type individual --name "Anna Andersson" \
+  fpcloud billing details set --name "Anna Andersson" \
     --address "Storgatan 1" --postal-code "211 34" --city Malmö --country SE`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		orgID, err := resolveOrgID(cmd)
@@ -1216,7 +1216,6 @@ var billingDetailsSetCmd = &cobra.Command{
 			return v
 		}
 		req := client.SetBillingDetailsRequest{
-			AccountType:  flag("type"),
 			LegalName:    flag("name"),
 			AddressLine1: flag("address"),
 			AddressLine2: flag("address2"),
@@ -1244,11 +1243,11 @@ var billingDetailsSetCmd = &cobra.Command{
 
 // printBillingDetails prints the details as an invoice's address block reads.
 func printBillingDetails(d *client.BillingDetails) {
-	if d.AccountType == "" {
+	if d.LegalName == "" {
 		fmt.Println("No billing details set. `fpcloud billing details set` to set them.")
 		return
 	}
-	fmt.Printf("%s (%s)\n", d.LegalName, d.AccountType)
+	fmt.Println(d.LegalName)
 	fmt.Println(d.AddressLine1)
 	if d.AddressLine2 != "" {
 		fmt.Println(d.AddressLine2)
@@ -1291,8 +1290,14 @@ func printPaymentMethod(pm *client.PaymentMethod) {
 	if pm.Card == nil {
 		fmt.Println("No card stored. Store one on the Billing page in the console.")
 	} else {
-		fmt.Printf("Card: %s ending %s, expires %s (stored %s)\n",
-			pm.Card.Brand, pm.Card.Last4, pm.Card.Expiry, pm.Card.Since.Format("2006-01-02"))
+		card := pm.Card.Brand
+		if pm.Card.Last4 != "" {
+			card += " ending " + pm.Card.Last4
+		}
+		if pm.Card.Expiry != "" {
+			card += ", expires " + pm.Card.Expiry
+		}
+		fmt.Printf("Card: %s (stored %s)\n", card, pm.Card.Since.Format("2006-01-02"))
 	}
 	if pm.StopsWithoutCard {
 		if pm.Card == nil {
@@ -1342,8 +1347,7 @@ func init() {
 	billingBudgetCmd.AddCommand(billingBudgetShowCmd, billingBudgetSetCmd, billingBudgetUnsetCmd)
 	billingPaymentMethodDeleteCmd.Flags().BoolP("yes", "y", false, "Skip the confirmation prompt")
 	billingPaymentMethodCmd.AddCommand(billingPaymentMethodShowCmd, billingPaymentMethodDeleteCmd)
-	billingDetailsSetCmd.Flags().String("type", "", "business or individual")
-	billingDetailsSetCmd.Flags().String("name", "", "The company's registered name, or the individual's name")
+	billingDetailsSetCmd.Flags().String("name", "", "The company's registered name, or a person's name")
 	billingDetailsSetCmd.Flags().String("address", "", "Street address")
 	billingDetailsSetCmd.Flags().String("address2", "", "Second address line")
 	billingDetailsSetCmd.Flags().String("postal-code", "", "Postal code")

@@ -575,13 +575,12 @@ type PaymentMethod struct {
 	StopsWithoutCard bool `json:"stops_without_card,omitempty"`
 }
 
-// BillingDetails is who an organization's invoices are made out to: whether
-// it is a business or a private individual, its legal name and address, and
-// a business's VAT number. Empty until a billing admin sets it.
+// BillingDetails is who an organization's invoices are made out to: its
+// legal name and address, and a VAT number when it is a business that has
+// one. Empty until a billing admin sets it.
 type BillingDetails struct {
-	// AccountType is "business" or "individual", empty until set.
-	AccountType string `json:"account_type,omitempty"`
-	// LegalName is the company's registered name, or the individual's name.
+	// LegalName is the company's registered name, or a person's name. Empty
+	// until the details are set.
 	LegalName    string `json:"legal_name,omitempty"`
 	AddressLine1 string `json:"address_line1,omitempty"`
 	AddressLine2 string `json:"address_line2,omitempty"`
@@ -590,7 +589,7 @@ type BillingDetails struct {
 	// Country is the two-letter code of an EU member state.
 	Country string `json:"country,omitempty"`
 	// VATNumber is a business's VAT number with its country prefix, where it
-	// has one. An individual has none.
+	// has one.
 	VATNumber string `json:"vat_number,omitempty"`
 	// VATNumberStatus says whether the EU's VAT register (VIES) confirms the
 	// VAT number: "unchecked" until it has answered, then "confirmed" or
@@ -598,7 +597,7 @@ type BillingDetails struct {
 	VATNumberStatus string `json:"vat_number_status,omitempty"`
 	// VATCheckedAt is when the register last answered for this number.
 	VATCheckedAt *time.Time `json:"vat_checked_at,omitempty"`
-	// VATTreatment is how invoices carry VAT: "reverse_charge" for a business
+	// VATTreatment is how invoices carry VAT: "reverse_charge" for an account
 	// in another EU member state whose VAT number is confirmed, "standard"
 	// (Swedish VAT) for everyone else. Empty until the details are set.
 	VATTreatment string `json:"vat_treatment,omitempty"`
@@ -612,10 +611,9 @@ type BillingDetails struct {
 }
 
 // SetBillingDetailsRequest sets who an organization's invoices are made out
-// to. Every field but AddressLine2 and VATNumber is required; a VAT number is
-// for a business only and carries its country's prefix.
+// to. Every field but AddressLine2 and VATNumber is required; a VAT number
+// carries its country's prefix.
 type SetBillingDetailsRequest struct {
-	AccountType  string `json:"account_type"`
 	LegalName    string `json:"legal_name"`
 	AddressLine1 string `json:"address_line1"`
 	AddressLine2 string `json:"address_line2,omitempty"`
