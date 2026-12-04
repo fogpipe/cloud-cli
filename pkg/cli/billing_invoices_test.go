@@ -138,8 +138,8 @@ func TestBillingInvoicesPDFSavesTheStatement(t *testing.T) {
 }
 
 // A month issued as an invoice is listed by its number, a test-mode
-// document as "test", and the amount is what is to be paid; a list of
-// statements alone keeps its shape.
+// document as "test", with what is to be paid and how its payment stands; a
+// list of statements alone keeps its shape.
 func TestInvoiceRowsNameAnIssuedInvoiceAndWhatIsToBePaid(t *testing.T) {
 	period := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
 	statement := &client.Invoice{ID: "s", PeriodStart: period, Status: "finalized", Currency: "EUR", Total: "3.00"}
@@ -148,12 +148,12 @@ func TestInvoiceRowsNameAnIssuedInvoiceAndWhatIsToBePaid(t *testing.T) {
 	assert.Equal(t, []string{"2026-11", "finalized", "3.00 EUR", "s"}, rows[0])
 
 	head, rows = invoiceRows([]*client.Invoice{
-		{ID: "i", PeriodStart: period, Status: "finalized", Currency: "EUR", Total: "40.00", Issued: "invoice", Number: "FC-00007", VAT: "10.00", Due: "50.00"},
-		{ID: "t", PeriodStart: period, Status: "finalized", Currency: "EUR", Total: "40.00", Issued: "test", VAT: "0.00", Due: "40.00"},
+		{ID: "i", PeriodStart: period, Status: "finalized", Currency: "EUR", Total: "40.00", Issued: "invoice", Number: "FC-00007", VAT: "10.00", Due: "50.00", PaymentStatus: "paid"},
+		{ID: "t", PeriodStart: period, Status: "finalized", Currency: "EUR", Total: "40.00", Issued: "test", VAT: "0.00", Due: "40.00", PaymentStatus: "scheduled"},
 		statement,
 	})
-	assert.Equal(t, []string{"PERIOD", "STATUS", "INVOICE", "DUE", "ID"}, head)
-	assert.Equal(t, []string{"2026-11", "finalized", "FC-00007", "50.00 EUR", "i"}, rows[0])
-	assert.Equal(t, []string{"2026-11", "finalized", "test", "40.00 EUR", "t"}, rows[1])
-	assert.Equal(t, []string{"2026-11", "finalized", "", "3.00 EUR", "s"}, rows[2])
+	assert.Equal(t, []string{"PERIOD", "STATUS", "INVOICE", "DUE", "PAYMENT", "ID"}, head)
+	assert.Equal(t, []string{"2026-11", "finalized", "FC-00007", "50.00 EUR", "paid", "i"}, rows[0])
+	assert.Equal(t, []string{"2026-11", "finalized", "test", "40.00 EUR", "scheduled", "t"}, rows[1])
+	assert.Equal(t, []string{"2026-11", "finalized", "", "3.00 EUR", "", "s"}, rows[2])
 }

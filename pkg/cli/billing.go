@@ -631,8 +631,8 @@ buyer and the VAT. Any other month is a statement, not a tax invoice.
 // says per month what the usage cost, what the credit took off and what is
 // due, since under a credit the total alone reads as a run of zeros. With no
 // credited invoice the list stays a total. When any month was issued as an
-// invoice the list names each one's, and the amount is what is to be paid,
-// VAT included.
+// invoice the list names each one's and how its payment stands, and the
+// amount is what is to be paid, VAT included.
 func invoiceRows(invoices []*client.Invoice) ([]string, [][]string) {
 	credited, issued := false, false
 	for _, inv := range invoices {
@@ -649,6 +649,9 @@ func invoiceRows(invoices []*client.Invoice) ([]string, [][]string) {
 		head = append(head, "DUE")
 	} else {
 		head = append(head, "TOTAL")
+	}
+	if issued {
+		head = append(head, "PAYMENT")
 	}
 	head = append(head, "ID")
 	rows := make([][]string, len(invoices))
@@ -670,7 +673,11 @@ func invoiceRows(invoices []*client.Invoice) ([]string, [][]string) {
 			}
 			row = append(row, usage.FloatString(2)+" "+inv.Currency, "-"+formatAmount(credit)+" "+inv.Currency)
 		}
-		rows[i] = append(row, invoiceDue(inv)+" "+inv.Currency, inv.ID)
+		row = append(row, invoiceDue(inv)+" "+inv.Currency)
+		if issued {
+			row = append(row, inv.PaymentStatus)
+		}
+		rows[i] = append(row, inv.ID)
 	}
 	return head, rows
 }
