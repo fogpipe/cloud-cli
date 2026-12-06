@@ -73,7 +73,7 @@ or {identity} appears in --format, so prompt use stays fast.`,
 		// under an org the identity is not in fails for the org's reason.
 		projectAccess := "unknown"
 		if access == "yes" && project != "" {
-			_, err := getClient().GetProject(context.Background(), project)
+			_, err := resolveProjectRef(context.Background(), project)
 			projectAccess = projectAccessOf(err)
 		}
 

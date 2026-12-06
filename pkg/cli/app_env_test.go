@@ -19,7 +19,7 @@ func TestRevealConfigs_ReadsEachSecretOnceAndNamesARefusal(t *testing.T) {
 	var reads atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case "/api/v1/projects/p1/secrets":
+		case "/api/v1/projects/0b5c2a8e-1f3d-4c6a-9e7b-2d4f6a8c0e11/secrets":
 			_ = json.NewEncoder(w).Encode([]client.Secret{{ID: "s1", Name: "stripe-key", Scope: "project"}, {ID: "s2", Name: "db-owner", Scope: "project"}})
 		case "/api/v1/secrets/s1/value":
 			reads.Add(1)
@@ -34,7 +34,7 @@ func TestRevealConfigs_ReadsEachSecretOnceAndNamesARefusal(t *testing.T) {
 	defer srv.Close()
 
 	prev := rootCmd.Flag("project").Value.String()
-	require.NoError(t, rootCmd.Flag("project").Value.Set("p1"))
+	require.NoError(t, rootCmd.Flag("project").Value.Set("0b5c2a8e-1f3d-4c6a-9e7b-2d4f6a8c0e11"))
 	defer func() { _ = rootCmd.Flag("project").Value.Set(prev) }()
 
 	configs := []*client.AppConfig{

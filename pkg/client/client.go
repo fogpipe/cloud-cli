@@ -785,6 +785,24 @@ func (c *Client) GetProject(ctx context.Context, id string) (*Project, error) {
 	return &project, nil
 }
 
+// GetProjectInOrg reads a project by its organization and its name, which is
+// unique only within the organization. The organization is its id, short id
+// or name, and ref may also be the project's id, answered only when that
+// project is in the organization. This is how a caller holding `<org>/<project>`
+// finds the id every other project route takes.
+func (c *Client) GetProjectInOrg(ctx context.Context, org, ref string) (*Project, error) {
+	path := "/api/v1/orgs/" + url.PathEscape(org) + "/projects/" + url.PathEscape(ref)
+	httpReq, err := c.newRequest(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	var project Project
+	if err := c.do(httpReq, &project); err != nil {
+		return nil, err
+	}
+	return &project, nil
+}
+
 // ListProjects lists all projects the caller can access across every org (IAM-driven).
 func (c *Client) ListProjects(ctx context.Context) ([]*Project, error) {
 	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/projects", nil)

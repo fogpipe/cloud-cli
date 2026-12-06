@@ -237,12 +237,3 @@ func newClient(apiURL, cred string) *client.Client {
 	c.Version = version
 	return c
 }
-
-// requireProject returns the current project, failing if none is set.
-func requireProject() (string, error) {
-	project := rootCmd.Flag("project").Value.String()
-	if project == "" {
-		return "", fmt.Errorf("no project specified; use --project flag or `fpcloud switch`")
-	}
-	return project, nil
-}

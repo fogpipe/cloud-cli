@@ -107,11 +107,15 @@ func completeOrgs(cmd *cobra.Command, args []string, toComplete string) ([]strin
 	return out, noFile
 }
 
-// completionProject resolves the project a sub-resource lives under, mirroring
-// requireProject (the --project flag / current config).
+// completionProject is the id of the project a sub-resource lives under,
+// resolved as requireProject resolves it (the --project flag, or the saved
+// context), or false when there is none or it does not resolve.
 func completionProject() (string, bool) {
-	project := rootCmd.Flag("project").Value.String()
-	return project, project != ""
+	if rootCmd.Flag("project").Value.String() == "" {
+		return "", false
+	}
+	id, err := requireProject()
+	return id, err == nil
 }
 
 func completeApps(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {

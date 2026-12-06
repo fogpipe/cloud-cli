@@ -146,7 +146,7 @@ rules:
 // read adds are ignored, so a firewall can be saved, edited and written back.
 func TestReadFirewallFile_AcceptsAFirewallRead(t *testing.T) {
 	fw := client.Firewall{
-		ID: "fw-1", ProjectID: "p1", Name: "office", Description: "office only",
+		ID: "fw-1", ProjectID: "0b5c2a8e-1f3d-4c6a-9e7b-2d4f6a8c0e11", Name: "office", Description: "office only",
 		Revision: 4, DefaultAction: "deny",
 		Rules:     []client.FirewallRule{{Priority: 100, Action: "allow", Enabled: false, Match: client.FirewallMatch{Sources: []string{"198.51.100.0/24"}}}},
 		Targets:   []client.FirewallTarget{{Type: "app", ID: "app-1", Name: "web", AppliedRevision: 4, Status: "applied"}},
@@ -492,7 +492,7 @@ func TestFirewallHelpIsPlainAndDocumentsBothForms(t *testing.T) {
 }
 
 // fakeFirewallAPI is the firewall routes over one firewall, fw-1 "office" in
-// project p1, attached to app web. The edge follows a change one read later:
+// one project, attached to app web. The edge follows a change one read later:
 // the read after a write still reports the old applied revision.
 type fakeFirewallAPI struct {
 	mu       sync.Mutex
@@ -524,7 +524,7 @@ type fakeFirewallAPI struct {
 func newFakeFirewallAPI(t *testing.T) *fakeFirewallAPI {
 	t.Helper()
 	f := &fakeFirewallAPI{fw: client.Firewall{
-		ID: "fw-1", ProjectID: "p1", Name: "office", Description: "office only", Revision: 3, DefaultAction: "deny",
+		ID: "fw-1", ProjectID: "0b5c2a8e-1f3d-4c6a-9e7b-2d4f6a8c0e11", Name: "office", Description: "office only", Revision: 3, DefaultAction: "deny",
 		Rules: []client.FirewallRule{
 			{Priority: 100, Action: "allow", Description: "office", Enabled: true, Match: client.FirewallMatch{Sources: []string{"198.51.100.0/24"}}},
 			{Priority: 200, Action: "deny", Enabled: false, Match: client.FirewallMatch{Sources: []string{"203.0.113.7"}}},
@@ -570,7 +570,7 @@ func (f *fakeFirewallAPI) serve(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode([]client.FirewallRevisionSummary{{Revision: 3, DefaultAction: "deny", RuleCount: 2}, {Revision: 2, DefaultAction: "allow"}})
 	case "GET /api/v1/firewalls/fw-1/revisions/2":
 		_ = json.NewEncoder(w).Encode(client.FirewallRevision{Revision: 2, DefaultAction: "allow", Rules: []client.FirewallRule{}})
-	case "POST /api/v1/projects/p1/apps":
+	case "POST /api/v1/projects/0b5c2a8e-1f3d-4c6a-9e7b-2d4f6a8c0e11/apps":
 		var req client.CreateAppRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		f.createdApps = append(f.createdApps, req)
@@ -581,9 +581,9 @@ func (f *fakeFirewallAPI) serve(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode([]client.Deployment{})
 	case "GET /api/v1/apps/app-2":
 		_ = json.NewEncoder(w).Encode(client.App{ID: "app-2", Name: "admin"})
-	case "GET /api/v1/projects/p1/buckets":
+	case "GET /api/v1/projects/0b5c2a8e-1f3d-4c6a-9e7b-2d4f6a8c0e11/buckets":
 		_ = json.NewEncoder(w).Encode([]client.Bucket{})
-	case "POST /api/v1/projects/p1/buckets":
+	case "POST /api/v1/projects/0b5c2a8e-1f3d-4c6a-9e7b-2d4f6a8c0e11/buckets":
 		var req client.CreateBucketRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		f.createdBuckets = append(f.createdBuckets, req)
@@ -594,7 +594,7 @@ func (f *fakeFirewallAPI) serve(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		f.websites = append(f.websites, req)
 		_ = json.NewEncoder(w).Encode(client.Bucket{ID: "b-1", Name: "docs", WebsiteEnabled: true})
-	case "GET /api/v1/projects/p1/firewalls":
+	case "GET /api/v1/projects/0b5c2a8e-1f3d-4c6a-9e7b-2d4f6a8c0e11/firewalls":
 		_ = json.NewEncoder(w).Encode([]client.Firewall{f.fw})
 	case "GET /api/v1/firewalls/fw-1":
 		if f.lag > 0 {
@@ -628,7 +628,7 @@ func (f *fakeFirewallAPI) serve(w http.ResponseWriter, r *http.Request) {
 		f.rollback = append(f.rollback, req)
 		f.store(f.fw.Description, "allow", nil)
 		_ = json.NewEncoder(w).Encode(f.fw)
-	case "GET /api/v1/projects/p1/apps":
+	case "GET /api/v1/projects/0b5c2a8e-1f3d-4c6a-9e7b-2d4f6a8c0e11/apps":
 		_ = json.NewEncoder(w).Encode([]client.App{{ID: "app-1", Name: "web"}})
 	case "PUT /api/v1/apps/app-1/firewall":
 		var req client.AttachFirewallRequest
@@ -753,11 +753,11 @@ func (f *fakeFirewallAPI) serveRule(w http.ResponseWriter, r *http.Request, rest
 	_ = json.NewEncoder(w).Encode(answer)
 }
 
-// runFpcloud runs the real command tree in project p1 with JSON output, then
+// runFpcloud runs the real command tree in one project with JSON output, then
 // returns every flag the run set to its default so the next run starts clean.
 func runFpcloud(t *testing.T, args ...string) error {
 	t.Helper()
-	rootCmd.SetArgs(append(args, "--project", "p1", "-o", "json"))
+	rootCmd.SetArgs(append(args, "--project", "0b5c2a8e-1f3d-4c6a-9e7b-2d4f6a8c0e11", "-o", "json"))
 	defer func() {
 		rootCmd.SetArgs(nil)
 		reset := func(f *pflag.Flag) {

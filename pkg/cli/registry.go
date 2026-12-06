@@ -225,15 +225,11 @@ var registryRepoPathCmd = &cobra.Command{
 		"  docker build -t \"$(fpcloud registry repo-path api):v1\" .",
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		projectRef, err := requireProject()
+		proj, err := currentProject(cmd.Context())
 		if err != nil {
 			return err
 		}
 		c := getClient()
-		proj, err := c.GetProject(cmd.Context(), projectRef)
-		if err != nil {
-			return err
-		}
 		org, err := c.GetOrg(cmd.Context(), proj.OrganizationID)
 		if err != nil {
 			return err

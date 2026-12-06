@@ -43,38 +43,39 @@ func TestWatchPollRecoversWhenCredentialsBecomeValid(t *testing.T) {
 // A watch opened on the current project follows `fpcloud switch`; one opened on
 // a named project does not. The watch used to capture the project once, so the
 // prompt segment and the view on the same screen disagreed about what current
-// meant after a switch.
+// meant after a switch. A switch moves the organization with the project, so
+// the saved pair is what each tick reads.
 func TestWatchProjectSourceFollowsSwitchUnlessPinned(t *testing.T) {
 	isolateState(t)
-	require.NoError(t, saveConfig(&Config{CurrentProject: "before"}))
+	newFakeProjectAPI(t)
+	setFlag(t, "org", "aaa", false)
+	setFlag(t, "project", "", false)
+	require.NoError(t, saveConfig(&Config{CurrentOrg: "aaa", CurrentProject: "shop"}))
 
 	current := projectSource(nil)
 	got, err := current()
 	require.NoError(t, err)
-	assert.Equal(t, "before", got)
+	assert.Equal(t, "shop-in-aaa", got)
 
-	require.NoError(t, saveConfig(&Config{CurrentProject: "after"}))
+	require.NoError(t, saveConfig(&Config{CurrentOrg: "bbb", CurrentProject: "shop"}))
 	got, err = current()
 	require.NoError(t, err)
-	assert.Equal(t, "after", got, "the no-argument form re-reads the context each tick")
+	assert.Equal(t, "shop-in-bbb", got, "the no-argument form re-reads the context, org included, each tick")
 
-	named := projectSource([]string{"pinned"})
+	named := projectSource([]string{"aaa/shop"})
 	got, err = named()
 	require.NoError(t, err)
-	assert.Equal(t, "pinned", got)
+	assert.Equal(t, "shop-in-aaa", got)
 
-	flag := rootCmd.Flag("project")
-	require.NoError(t, flag.Value.Set("flagged"))
-	flag.Changed = true
-	t.Cleanup(func() { flag.Changed = false })
+	setFlag(t, "project", "aaa/shop", true)
 	flagged := projectSource(nil)
-	require.NoError(t, saveConfig(&Config{CurrentProject: "elsewhere"}))
+	require.NoError(t, saveConfig(&Config{CurrentOrg: "bbb", CurrentProject: "elsewhere"}))
 	got, err = flagged()
 	require.NoError(t, err)
-	assert.Equal(t, "flagged", got, "--project names a thing and stays pinned")
+	assert.Equal(t, "shop-in-aaa", got, "--project names a thing and stays pinned")
 
 	require.NoError(t, saveConfig(&Config{}))
-	flag.Changed = false
+	setFlag(t, "project", "", false)
 	_, err = projectSource(nil)()
 	assert.ErrorContains(t, err, "fpcloud switch", "a context with no project says what to do")
 }

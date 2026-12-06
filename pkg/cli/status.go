@@ -85,7 +85,11 @@ healthy if it also says that everything was looked at.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		project := ""
 		if len(args) > 0 {
-			project = args[0]
+			p, err := resolveProjectRef(cmd.Context(), args[0])
+			if err != nil {
+				return err
+			}
+			project = p.ID
 		} else {
 			p, err := requireProject()
 			if err != nil {
@@ -221,11 +225,10 @@ func watchProjectStatus(source func() (string, error), interval time.Duration, l
 
 func projectSource(args []string) func() (string, error) {
 	if len(args) > 0 {
-		return func() (string, error) { return args[0], nil }
+		return pinnedProject(args[0])
 	}
 	if flag := rootCmd.Flag("project"); flag.Changed {
-		pinned := flag.Value.String()
-		return func() (string, error) { return pinned, nil }
+		return pinnedProject(flag.Value.String())
 	}
 	return func() (string, error) {
 		cfg, err := loadConfig()
@@ -235,7 +238,34 @@ func projectSource(args []string) func() (string, error) {
 		if cfg.CurrentProject == "" {
 			return "", fmt.Errorf("no project specified; use --project flag or `fpcloud switch`")
 		}
-		return cfg.CurrentProject, nil
+		// The context as saved now, org and project together: a switch made
+		// while this watches moves both, and the org this run started with is
+		// no longer the one the saved project is in.
+		ref := cfg.CurrentProject
+		if cfg.CurrentOrg != "" {
+			ref = cfg.CurrentOrg + "/" + ref
+		}
+		p, err := resolveProjectRef(commandContext(), ref)
+		if err != nil {
+			return "", err
+		}
+		return p.ID, nil
+	}
+}
+
+// pinnedProject is a source that resolves its reference once and then answers
+// with that project for the rest of the watch.
+func pinnedProject(ref string) func() (string, error) {
+	var id string
+	return func() (string, error) {
+		if id == "" {
+			p, err := resolveProjectRef(commandContext(), ref)
+			if err != nil {
+				return "", err
+			}
+			id = p.ID
+		}
+		return id, nil
 	}
 }
 

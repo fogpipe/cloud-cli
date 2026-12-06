@@ -96,7 +96,7 @@ func init() {
 	rootCmd.PersistentFlags().String("api-url", defaultURL, "API server URL (else FPCLOUD_API_URL, or config.yaml)")
 	rootCmd.PersistentFlags().String("api-key", defaultKey, "API key for authentication (else FPCLOUD_API_KEY, config.yaml, or the fpcloud login)")
 	rootCmd.PersistentFlags().String("org", defaultOrg, "Current organization")
-	rootCmd.PersistentFlags().String("project", defaultProject, "Current project")
+	rootCmd.PersistentFlags().String("project", defaultProject, "Current project: a name in --org, <org>/<name>, or its id")
 	rootCmd.PersistentFlags().StringP("output", "o", "table", "Output format (table, json, yaml)")
 	rootCmd.PersistentFlags().Bool("help-llm", false, "Output dense, LLM-oriented help for the command and its subtree")
 

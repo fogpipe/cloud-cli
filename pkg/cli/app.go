@@ -983,10 +983,11 @@ var appReconcileCmd = &cobra.Command{
 		if appRefFrom(cmd, args) != "" {
 			return fmt.Errorf("--all reconciles every app in the project; drop the app name")
 		}
-		project, err := requireProject()
+		proj, err := currentProject(cmd.Context())
 		if err != nil {
 			return err
 		}
+		project := proj.ID
 		apps, err := c.ListApps(context.Background(), project)
 		if err != nil {
 			return err
@@ -1019,7 +1020,7 @@ var appReconcileCmd = &cobra.Command{
 		} else {
 			fmt.Println(successBox.Render(
 				lipgloss.NewStyle().Bold(true).Foreground(colorSuccess).Render("✓") +
-					fmt.Sprintf(" Reconciled %d of %d apps in %s", len(reconciled), len(apps), project),
+					fmt.Sprintf(" Reconciled %d of %d apps in %s", len(reconciled), len(apps), proj.Name),
 			))
 		}
 		if len(failures) > 0 {

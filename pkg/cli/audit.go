@@ -44,11 +44,7 @@ var auditLogCmd = &cobra.Command{
 			}
 			read = func() ([]*client.AuditEntry, error) { return c.OrgAudit(cmd.Context(), orgID, q) }
 		case "project":
-			ref, err := requireProject()
-			if err != nil {
-				return err
-			}
-			project, err := c.GetProject(cmd.Context(), ref)
+			project, err := currentProject(cmd.Context())
 			if err != nil {
 				return err
 			}

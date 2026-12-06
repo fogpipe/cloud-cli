@@ -82,7 +82,9 @@ var projectCreateCmd = &cobra.Command{
 			if err != nil {
 				return err
 			}
-			cfg.CurrentProject = project.Name
+			if err := setContextProject(cmd.Context(), cfg, project); err != nil {
+				return err
+			}
 			if err := saveConfig(cfg); err != nil {
 				return err
 			}
@@ -230,8 +232,7 @@ var projectGetCmd = &cobra.Command{
 	Short: "Show project details",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
-		c := getClient()
-		project, err := c.GetProject(context.Background(), args[0])
+		project, err := resolveProjectRef(cmd.Context(), args[0])
 		if err != nil {
 			return err
 		}
@@ -275,13 +276,16 @@ Resource caps (ADR-035) are set by the platform operator, not here.`,
 		}
 
 		c := getClient()
+		target, err := resolveProjectRef(cmd.Context(), args[0])
+		if err != nil {
+			return err
+		}
 		var project *client.Project
-		var err error
 		action := func() {
 			if displayName != "" {
-				project, err = c.UpdateProjectDisplayName(context.Background(), args[0], displayName)
+				project, err = c.UpdateProjectDisplayName(cmd.Context(), target.ID, displayName)
 			} else {
-				project, err = c.UpdateProjectEgress(context.Background(), args[0], egress)
+				project, err = c.UpdateProjectEgress(cmd.Context(), target.ID, egress)
 			}
 		}
 
@@ -314,10 +318,15 @@ var projectDeleteCmd = &cobra.Command{
 	Short: "Delete a project",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
+		project, err := resolveProjectRef(cmd.Context(), args[0])
+		if err != nil {
+			return err
+		}
+		label := projectLabel(cmd.Context(), project)
 		yes, _ := cmd.Flags().GetBool("yes")
 		if !yes {
 			ok, err := confirm(
-				fmt.Sprintf("Delete project %q?", args[0]),
+				fmt.Sprintf("Delete project %s?", label),
 				"Deletes its apps, databases, and its buckets INCLUDING every object in them\n"+
 					"(website files included), plus the backups of its databases.\n"+
 					"This action cannot be undone.",
@@ -331,7 +340,7 @@ var projectDeleteCmd = &cobra.Command{
 		}
 
 		c := getClient()
-		if _, err := c.DeleteProject(context.Background(), args[0]); err != nil {
+		if _, err := c.DeleteProject(cmd.Context(), project.ID); err != nil {
 			return err
 		}
 
@@ -341,7 +350,7 @@ var projectDeleteCmd = &cobra.Command{
 		// is refused, saying so, until the teardown has finished.
 		fmt.Println(successBox.Render(
 			lipgloss.NewStyle().Bold(true).Foreground(colorSuccess).Render("✓") +
-				fmt.Sprintf(" Project %q is being deleted. Its name is free again once the teardown finishes.", args[0]),
+				fmt.Sprintf(" Project %s is being deleted. Its name is free again once the teardown finishes.", label),
 		))
 		return nil
 	},
@@ -356,10 +365,14 @@ var projectMoveCmd = &cobra.Command{
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		force, _ := cmd.Flags().GetBool("force")
+		project, err := resolveProjectRef(cmd.Context(), args[0])
+		if err != nil {
+			return err
+		}
 		yes, _ := cmd.Flags().GetBool("yes")
 		if !yes {
 			ok, err := confirm(
-				fmt.Sprintf("Move project %q to its org-prefixed namespace?", args[0]),
+				fmt.Sprintf("Move project %s to its org-prefixed namespace?", projectLabel(cmd.Context(), project)),
 				"Recreates the namespace and redeploys apps (brief downtime).",
 				"Yes, move")
 			if err != nil {
@@ -370,7 +383,7 @@ var projectMoveCmd = &cobra.Command{
 			}
 		}
 		c := getClient()
-		res, err := c.MoveProject(context.Background(), args[0], force)
+		res, err := c.MoveProject(cmd.Context(), project.ID, force)
 		if err != nil {
 			return err
 		}
@@ -417,18 +430,18 @@ var projectSwitchCmd = &cobra.Command{
 		}
 
 		name := ""
+		var chosen *client.Project
 		if len(args) > 0 {
 			// Validate the requested project exists in this org rather than
 			// silently persisting a typo that only fails on the next command.
 			name = args[0]
-			found := false
 			for _, p := range projects {
 				if p.Name == name {
-					found = true
+					chosen = p
 					break
 				}
 			}
-			if !found {
+			if chosen == nil {
 				return fmt.Errorf("no project %q in this organization; run 'fpcloud project list'", name)
 			}
 		} else {
@@ -446,7 +459,19 @@ var projectSwitchCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		cfg.CurrentProject = name
+		if chosen == nil {
+			for _, p := range projects {
+				if p.Name == name {
+					chosen = p
+				}
+			}
+		}
+		if chosen == nil {
+			return fmt.Errorf("no project %q in this organization", name)
+		}
+		if err := setContextProject(ctx, cfg, chosen); err != nil {
+			return err
+		}
 		if err := saveConfig(cfg); err != nil {
 			return err
 		}
