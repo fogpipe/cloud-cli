@@ -560,18 +560,19 @@ type BillingAccount struct {
 // mode, where no money moves; "live" otherwise.
 type PaymentMethod struct {
 	Payments string `json:"payments"`
-	// Card is the stored card every invoice is charged to, null until one is
-	// stored.
+	// Card is the card on file every invoice is charged to, null until one
+	// is added. The payment provider holds the card; this is what identifies
+	// it.
 	Card *Card `json:"card,omitempty"`
-	// Setup is the latest attempt to store a card, while it is in flight or
-	// when it ended without storing one since the card was stored.
+	// Setup is the latest attempt to add a card, while it is in flight or
+	// when it ended without adding one since the card on file was added.
 	Setup *CardSetup `json:"setup,omitempty"`
-	// Mandate is the text a billing admin agrees to by storing a card. A
+	// Mandate is the text a billing admin agrees to by adding a card. A
 	// SetPaymentMethod names the version it showed.
 	Mandate *Mandate `json:"mandate,omitempty"`
-	// StopsWithoutCard says that with no card stored the organization is
-	// stopped when its credit is used up: a stored card is what keeps it
-	// running past the credit, and removing the card brings the stop back.
+	// StopsWithoutCard says that with no card on file the organization is
+	// stopped when its credit is used up: a card is what keeps it running
+	// past the credit, and removing the card brings the stop back.
 	StopsWithoutCard bool `json:"stops_without_card,omitempty"`
 }
 
@@ -623,8 +624,9 @@ type SetBillingDetailsRequest struct {
 	VATNumber    string `json:"vat_number,omitempty"`
 }
 
-// Card is a stored card, as much of it as the platform keeps: the brand, the
-// last four digits and the month it expires (YYYY-MM).
+// Card is the card on file, as much of it as the platform sees: the payment
+// provider holds the card, and the platform keeps its brand, last four digits
+// and the month it expires (YYYY-MM).
 type Card struct {
 	Brand  string    `json:"brand"`
 	Last4  string    `json:"last4"`
@@ -632,8 +634,8 @@ type Card struct {
 	Since  time.Time `json:"since"`
 }
 
-// CardSetup is one attempt to store a card. Status is one of creating, open,
-// pending, authorized (in flight), paid (stored), failed, canceled, expired or
+// CardSetup is one attempt to add a card. Status is one of creating, open,
+// pending, authorized (in flight), paid (added), failed, canceled, expired or
 // not_created. CheckoutURL is where the card is entered, while it is open.
 type CardSetup struct {
 	Status        string    `json:"status"`
@@ -642,7 +644,7 @@ type CardSetup struct {
 	StartedAt     time.Time `json:"started_at"`
 }
 
-// Mandate is the versioned text a card is stored under.
+// Mandate is the versioned text a card is added under.
 type Mandate struct {
 	Version string `json:"version"`
 	Text    string `json:"text"`
@@ -654,7 +656,34 @@ type InvoicePayment struct {
 	CheckoutURL string `json:"checkout_url"`
 }
 
-// SetPaymentMethodRequest starts storing a card. Consent is the version of the
+// BillingPayment is one payment an organization made or started through the
+// payment provider: what the provider's checkout returns the person to.
+type BillingPayment struct {
+	ID string `json:"id"`
+	// Purpose is "setup" for adding a card (a payment of 0.00), "pay_now"
+	// for an invoice paid on the provider's page, "charge" for the card on
+	// file charged on an invoice's day.
+	Purpose string `json:"purpose"`
+	// Mode is "test" or "live": a test payment moves no money.
+	Mode string `json:"mode"`
+	// Status is one of creating, open, pending, authorized (in flight),
+	// paid, failed, canceled, expired or not_created.
+	Status   string `json:"status"`
+	Amount   string `json:"amount"`
+	Currency string `json:"currency"`
+	// InvoiceID is the invoice it pays, empty for a card setup.
+	InvoiceID string `json:"invoice_id,omitempty"`
+	// FailureReason is the provider's word for why it did not go through,
+	// when it gave one.
+	FailureReason string `json:"failure_reason,omitempty"`
+	// CheckoutURL is where it is completed while it is in flight, given only
+	// to the person who started it.
+	CheckoutURL string    `json:"checkout_url,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// SetPaymentMethodRequest starts adding a card. Consent is the version of the
 // mandate text the caller showed and the billing admin agreed to; a version
 // that is not the current one is refused.
 type SetPaymentMethodRequest struct {
@@ -697,7 +726,7 @@ type Invoice struct {
 	// positive amount; absent on an invoice with no credit line. Usage at
 	// the organization's rates is Total plus Credit.
 	// DueBy is how an issued invoice is paid, decided when it is issued:
-	// "card", charged to the stored card on ChargeOn, or "pay_now", paid on
+	// "card", charged to the card on file on ChargeOn, or "pay_now", paid on
 	// the invoice's page by then. ChargeOn is that day (YYYY-MM-DD), three
 	// days after issue. Both empty on a statement.
 	DueBy    string `json:"due_by,omitempty"`

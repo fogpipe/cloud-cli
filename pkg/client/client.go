@@ -1231,8 +1231,8 @@ func (c *Client) GetPaymentMethod(ctx context.Context, orgID string) (*PaymentMe
 }
 
 // SetPaymentMethod records the caller's consent to the mandate and starts
-// storing a card: the answer's Setup.CheckoutURL is where the card is entered.
-// The card replaces the stored one once the checkout completes. Requires
+// adding a card: the answer's Setup.CheckoutURL is where the card is entered.
+// The card replaces the one on file once the checkout completes. Requires
 // billing.admin, and a person rather than a service account.
 func (c *Client) SetPaymentMethod(ctx context.Context, orgID string, req SetPaymentMethodRequest) (*PaymentMethod, error) {
 	httpReq, err := c.newRequest(ctx, http.MethodPut, "/api/v1/orgs/"+orgID+"/billing/payment-method", req)
@@ -1249,7 +1249,7 @@ func (c *Client) SetPaymentMethod(ctx context.Context, orgID string, req SetPaym
 // PayInvoice starts a card payment of an issued invoice on the payment
 // provider's checkout, or continues the one already open for it: the answer's
 // CheckoutURL is where it is completed. For an invoice whose card charge
-// failed, or one issued with no card stored. Requires billing.admin, and a
+// failed, or one issued with no card on file. Requires billing.admin, and a
 // person rather than a service account.
 func (c *Client) PayInvoice(ctx context.Context, orgID, invoiceID string) (*InvoicePayment, error) {
 	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/orgs/"+orgID+"/billing/invoices/"+invoiceID+"/payments", nil)
@@ -1263,7 +1263,21 @@ func (c *Client) PayInvoice(ctx context.Context, orgID, invoiceID string) (*Invo
 	return &p, nil
 }
 
-// DeletePaymentMethod removes the stored card. Requires billing.admin.
+// GetBillingPayment returns one payment of the organization, read again from
+// the payment provider while it is in flight. Requires a billing role.
+func (c *Client) GetBillingPayment(ctx context.Context, orgID, paymentID string) (*BillingPayment, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/billing/payments/"+paymentID, nil)
+	if err != nil {
+		return nil, err
+	}
+	var p BillingPayment
+	if err := c.do(httpReq, &p); err != nil {
+		return nil, err
+	}
+	return &p, nil
+}
+
+// DeletePaymentMethod removes the card on file. Requires billing.admin.
 func (c *Client) DeletePaymentMethod(ctx context.Context, orgID string) error {
 	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/orgs/"+orgID+"/billing/payment-method", nil)
 	if err != nil {

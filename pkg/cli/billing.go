@@ -932,9 +932,9 @@ func invoicePaymentWords(inv *client.Invoice) string {
 		return "Payment in progress"
 	case "scheduled":
 		if inv.DueBy == "card" {
-			return "The stored card is charged on " + inv.ChargeOn
+			return "The card on file is charged on " + inv.ChargeOn
 		}
-		return "No card is stored: pay it on its page in the console by " + inv.ChargeOn
+		return "No card on file: pay it on its page in the console by " + inv.ChargeOn
 	case "unpaid":
 		words := "Unpaid: a billing admin pays it on its page in the console"
 		if inv.SuspendsOn != nil {
@@ -1111,14 +1111,16 @@ var billingPaymentMethodCmd = &cobra.Command{
 	Hidden: true,
 	Long: `The card each month's invoice is charged to.
 
-A card is stored from the Billing page in the console, where it is entered on
-the payment provider's own page; nothing here starts a payment. Reading needs
-a billing role; removing a card needs billing.admin.`,
+A card is added from the Billing page in the console, where it is entered on
+the payment provider's own page and kept by the provider: Fogpipe never sees
+the card number, only its brand, last four digits and expiry. Nothing here
+starts a payment. Reading needs a billing role; removing a card needs
+billing.admin.`,
 }
 
 var billingPaymentMethodShowCmd = &cobra.Command{
 	Use:   "show",
-	Short: "Show the stored card",
+	Short: "Show the card on file",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		orgID, err := resolveOrgID(cmd)
 		if err != nil {
@@ -1143,14 +1145,14 @@ var billingPaymentMethodShowCmd = &cobra.Command{
 
 var billingPaymentMethodDeleteCmd = &cobra.Command{
 	Use:   "delete",
-	Short: "Remove the stored card",
+	Short: "Remove the card on file",
 	RunE: func(cmd *cobra.Command, args []string) error {
 		orgID, err := resolveOrgID(cmd)
 		if err != nil {
 			return err
 		}
 		if yes, _ := cmd.Flags().GetBool("yes"); !yes {
-			ok, err := confirm("Remove the stored card?", "Invoices are no longer charged to it.", "Remove")
+			ok, err := confirm("Remove the card on file?", "Invoices are no longer charged to it.", "Remove")
 			if err != nil || !ok {
 				return err
 			}
@@ -1165,6 +1167,90 @@ var billingPaymentMethodDeleteCmd = &cobra.Command{
 		fmt.Println("Card removed.")
 		return nil
 	},
+}
+
+// billingPaymentsCmd is hidden for the reason billingPaymentMethodCmd is.
+var billingPaymentsCmd = &cobra.Command{
+	Use:    "payments <payment-id>",
+	Short:  "Show one payment made through the payment provider",
+	Hidden: true,
+	Args:   cobra.ExactArgs(1),
+	Long: `One payment of the organization: adding a card, an invoice paid on the
+payment provider's page, or the card on file charged on an invoice's day. It
+says whether it went through, and why not when the provider said. While it is
+in flight it is read again from the provider. Needs a billing role.
+
+  fpcloud billing payments 6f1c...`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		orgID, err := resolveOrgID(cmd)
+		if err != nil {
+			return err
+		}
+		c := getClient()
+		follow, _ := cmd.Flags().GetBool("follow")
+		var p *client.BillingPayment
+		deadline := time.Now().Add(time.Minute)
+		for {
+			withSpinner("Fetching payment...", func() {
+				p, err = c.GetBillingPayment(cmd.Context(), orgID, args[0])
+			})
+			if err != nil {
+				return err
+			}
+			if !follow || !paymentInFlight(p.Status) || time.Now().After(deadline) {
+				break
+			}
+			time.Sleep(3 * time.Second)
+		}
+		if isStructured(rootCmd.Flag("output").Value.String()) {
+			render(nil, nil, p)
+			return nil
+		}
+		fmt.Println(paymentWords(p))
+		return nil
+	},
+}
+
+func paymentInFlight(status string) bool {
+	switch status {
+	case "creating", "open", "pending", "authorized":
+		return true
+	}
+	return false
+}
+
+// paymentWords says what a payment was for and how it ended, in a line.
+func paymentWords(p *client.BillingPayment) string {
+	what := "Adding a card"
+	switch p.Purpose {
+	case "pay_now":
+		what = "Paying invoice " + p.InvoiceID + ", " + p.Amount + " " + p.Currency + ","
+	case "charge":
+		what = "Charging the card on file for invoice " + p.InvoiceID + ", " + p.Amount + " " + p.Currency + ","
+	}
+	var outcome string
+	switch {
+	case p.Status == "paid" && p.Purpose == "setup":
+		outcome = "went through: the card is on file."
+	case p.Status == "paid":
+		outcome = "went through."
+	case paymentInFlight(p.Status):
+		outcome = "is still in progress (" + p.Status + ")."
+		if p.CheckoutURL != "" {
+			outcome += " Complete it at " + p.CheckoutURL
+		}
+	default:
+		outcome = "did not go through (" + p.Status
+		if p.FailureReason != "" {
+			outcome += ": " + p.FailureReason
+		}
+		outcome += "). Nothing was charged."
+	}
+	line := what + " " + outcome
+	if p.Mode == "test" {
+		line += " Test mode: no money moves."
+	}
+	return line
 }
 
 // billingDetailsCmd is hidden for the reason billingPaymentMethodCmd is: the
@@ -1295,7 +1381,7 @@ func printPaymentMethod(pm *client.PaymentMethod) {
 		fmt.Println("Test mode: no money moves; use the payment provider's test cards.")
 	}
 	if pm.Card == nil {
-		fmt.Println("No card stored. Store one on the Billing page in the console.")
+		fmt.Println("No card on file. Add one on the Billing page in the console.")
 	} else {
 		card := pm.Card.Brand
 		if pm.Card.Last4 != "" {
@@ -1304,7 +1390,7 @@ func printPaymentMethod(pm *client.PaymentMethod) {
 		if pm.Card.Expiry != "" {
 			card += ", expires " + pm.Card.Expiry
 		}
-		fmt.Printf("Card: %s (stored %s)\n", card, pm.Card.Since.Format("2006-01-02"))
+		fmt.Printf("Card on file: %s (added %s)\n", card, pm.Card.Since.Format("2006-01-02"))
 	}
 	if pm.StopsWithoutCard {
 		if pm.Card == nil {
@@ -1316,13 +1402,13 @@ func printPaymentMethod(pm *client.PaymentMethod) {
 	if s := pm.Setup; s != nil {
 		switch s.Status {
 		case "creating", "open", "pending", "authorized":
-			fmt.Printf("A card is being stored (%s)", s.Status)
+			fmt.Printf("A card is being added (%s)", s.Status)
 			if s.CheckoutURL != "" {
 				fmt.Printf(": %s", s.CheckoutURL)
 			}
 			fmt.Println()
 		default:
-			line := "The last attempt to store a card ended " + s.Status
+			line := "The last attempt to add a card ended " + s.Status
 			if s.FailureReason != "" {
 				line += " (" + s.FailureReason + ")"
 			}
@@ -1354,6 +1440,7 @@ func init() {
 	billingBudgetCmd.AddCommand(billingBudgetShowCmd, billingBudgetSetCmd, billingBudgetUnsetCmd)
 	billingPaymentMethodDeleteCmd.Flags().BoolP("yes", "y", false, "Skip the confirmation prompt")
 	billingPaymentMethodCmd.AddCommand(billingPaymentMethodShowCmd, billingPaymentMethodDeleteCmd)
+	billingPaymentsCmd.Flags().Bool("follow", false, "Read it again until it is no longer in flight, for at most a minute")
 	billingDetailsSetCmd.Flags().String("name", "", "The company's registered name, or a person's name")
 	billingDetailsSetCmd.Flags().String("address", "", "Street address")
 	billingDetailsSetCmd.Flags().String("address2", "", "Second address line")
@@ -1366,7 +1453,7 @@ func init() {
 	billingCreditCmd.AddCommand(billingCreditRequestCmd, billingCreditRequestsCmd)
 
 	billingPricesCmd.Flags().Bool("published", false, "Show the public price list rather than your org's own rates")
-	billingCmd.AddCommand(billingCostCmd, billingPricesCmd, billingInvoicesCmd, billingCreditCmd, billingBudgetCmd, billingPaymentMethodCmd, billingDetailsCmd)
+	billingCmd.AddCommand(billingCostCmd, billingPricesCmd, billingInvoicesCmd, billingCreditCmd, billingBudgetCmd, billingPaymentMethodCmd, billingPaymentsCmd, billingDetailsCmd)
 	rootCmd.AddCommand(billingCmd)
 }
 
