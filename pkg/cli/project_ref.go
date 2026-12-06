@@ -59,7 +59,10 @@ func savedProjectFitsOrg(ctx context.Context) error {
 		return nil
 	}
 	cfg, err := loadConfig()
-	if err != nil || cfg.CurrentProject == "" || cfg.CurrentOrg == "" {
+	if err != nil {
+		return err
+	}
+	if cfg.CurrentProject == "" || cfg.CurrentOrg == "" {
 		return nil
 	}
 	named := orgFlag.Value.String()
