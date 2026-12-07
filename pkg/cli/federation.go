@@ -157,7 +157,7 @@ func init() {
 	federationGithubAddCmd.Flags().String("repo", "", "GitHub repo owner/name, or owner@OWNER-ID/name@REPO-ID to pin the ids (shortcut to build --subject)")
 	federationGithubAddCmd.Flags().String("ref", "", "Git ref to allow with --repo (e.g. refs/tags/*); omit to allow any ref")
 	federationGithubAddCmd.Flags().String("service-account", "", "Service account (email or id) the repo may assume")
-	federationGithubAddCmd.Flags().Int("ttl", 900, "Lifetime of minted tokens, in seconds")
+	federationGithubAddCmd.Flags().Int("ttl", 900, "Lifetime of minted tokens, in seconds (at most 43200, 12 hours)")
 
 	federationGithubCmd.AddCommand(federationGithubAddCmd)
 	federationCmd.AddCommand(federationGithubCmd, federationListCmd, federationRemoveCmd)
