@@ -55,13 +55,10 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 printf 'Downloading fpcloud %s (%s/%s)...\n' "$version" "$os" "$arch"
 fetch "${base}/${asset}" "${tmp}/${asset}" || err "download failed for ${asset} at ${version}"
-if fetch "${base}/${asset}.sha256" "${tmp}/${asset}.sha256" 2>/dev/null; then
-  ( cd "$tmp" && if command -v sha256sum >/dev/null 2>&1; then sha256sum -c "${asset}.sha256"; \
-    else shasum -a 256 -c "${asset}.sha256"; fi ) >/dev/null || err "checksum verification failed"
-  printf 'Checksum verified.\n'
-else
-  printf 'warning: no checksum published for this release; skipping verification.\n' >&2
-fi
+fetch "${base}/${asset}.sha256" "${tmp}/${asset}.sha256" || err "could not fetch the checksum for ${asset} at ${version}; refusing to install unverified"
+( cd "$tmp" && if command -v sha256sum >/dev/null 2>&1; then sha256sum -c "${asset}.sha256"; \
+  else shasum -a 256 -c "${asset}.sha256"; fi ) >/dev/null || err "checksum verification failed"
+printf 'Checksum verified.\n'
 chmod +x "${tmp}/${asset}"
 
 # --- install ---
