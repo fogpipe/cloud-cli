@@ -1264,13 +1264,15 @@ func (c *Client) SetPaymentMethod(ctx context.Context, orgID string, req SetPaym
 	return &pm, nil
 }
 
-// PayInvoice starts a card payment of an issued invoice on the payment
-// provider's checkout, or continues the one already open for it: the answer's
-// CheckoutURL is where it is completed. For an invoice whose card charge
-// failed, or one issued with no card on file. Requires billing.admin, and a
-// person rather than a service account.
-func (c *Client) PayInvoice(ctx context.Context, orgID, invoiceID string) (*InvoicePayment, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/orgs/"+orgID+"/billing/invoices/"+invoiceID+"/payments", nil)
+// PayInvoice starts a card payment of an issued invoice: on the payment
+// provider's checkout, or continues the one already open for it, where the
+// answer's CheckoutURL is where it is completed; or with req.CardOnFile, for
+// an invoice whose charge on its day failed or that had no card then, a
+// charge of the card on file now. The answer's PaymentID is the payment,
+// whose own read says how it ended. Requires billing.admin, and a person
+// rather than a service account.
+func (c *Client) PayInvoice(ctx context.Context, orgID, invoiceID string, req PayInvoiceRequest) (*InvoicePayment, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/orgs/"+orgID+"/billing/invoices/"+invoiceID+"/payments", req)
 	if err != nil {
 		return nil, err
 	}

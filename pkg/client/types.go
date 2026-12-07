@@ -650,10 +650,18 @@ type Mandate struct {
 	Text    string `json:"text"`
 }
 
-// InvoicePayment is the answer to paying an invoice: where the person
-// completes the payment, on the payment provider's page.
+// PayInvoiceRequest says how an invoice is paid: on the payment provider's
+// checkout, the default, or by charging the card on file, for an invoice
+// already found unpaid.
+type PayInvoiceRequest struct {
+	CardOnFile bool `json:"card_on_file,omitempty"`
+}
+
+// InvoicePayment is the answer to paying an invoice: the payment, and for a
+// checkout where the person completes it, on the payment provider's page.
 type InvoicePayment struct {
-	CheckoutURL string `json:"checkout_url"`
+	PaymentID   string `json:"payment_id"`
+	CheckoutURL string `json:"checkout_url,omitempty"`
 }
 
 // BillingPayment is one payment an organization made or started through the
