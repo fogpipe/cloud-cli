@@ -652,9 +652,12 @@ type Mandate struct {
 
 // PayInvoiceRequest says how an invoice is paid: on the payment provider's
 // checkout, the default, or by charging the card on file, for an invoice
-// already found unpaid.
+// already found unpaid. Consent, on a checkout, is the version of the card
+// mandate the person agreed to: the card the invoice is paid with is then kept
+// as the card on file. A version that is not the current one is refused.
 type PayInvoiceRequest struct {
-	CardOnFile bool `json:"card_on_file,omitempty"`
+	CardOnFile bool   `json:"card_on_file,omitempty"`
+	Consent    string `json:"consent,omitempty"`
 }
 
 // InvoicePayment is the answer to paying an invoice: the payment, and for a
@@ -681,6 +684,10 @@ type BillingPayment struct {
 	Currency string `json:"currency"`
 	// InvoiceID is the invoice it pays, empty for a card setup.
 	InvoiceID string `json:"invoice_id,omitempty"`
+	// KeepsCard is a payment of an invoice made under the card mandate: once
+	// paid, the card it was paid with is the card on file, unless
+	// FailureReason says why it was not kept.
+	KeepsCard bool `json:"keeps_card,omitempty"`
 	// FailureReason is the provider's word for why it did not go through,
 	// when it gave one.
 	FailureReason string `json:"failure_reason,omitempty"`
