@@ -934,6 +934,15 @@ func showInvoice(cmd *cobra.Command, c *client.Client, orgID, invoiceID string) 
 		renderTable([]string{"CREDIT NOTE", "DATE", "CREDITED", "REASON", "ID"}, notes)
 		fmt.Printf("\n  Now asks for: %s %s\n", inv.Owed, inv.Currency)
 	}
+	if inv.Refunded != "" {
+		fmt.Printf("  Paid back to the card: %s %s\n", inv.Refunded, inv.Currency)
+	}
+	if inv.ChargedBack != "" {
+		fmt.Printf("  Taken back by a card dispute: %s %s\n", inv.ChargedBack, inv.Currency)
+	}
+	if inv.PaymentStatus == "unpaid" && inv.Outstanding != "" {
+		fmt.Printf("  Left to pay: %s %s\n", inv.Outstanding, inv.Currency)
+	}
 	if words := invoicePaymentWords(inv); words != "" {
 		fmt.Println("  " + words)
 	}

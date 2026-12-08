@@ -740,10 +740,13 @@ type Invoice struct {
 	DueBy    string `json:"due_by,omitempty"`
 	ChargeOn string `json:"charge_on,omitempty"`
 	// PaymentStatus is "scheduled" until ChargeOn, "processing" while a
-	// payment is in flight, "paid", or "unpaid" once the charge failed or
-	// the day passed with nothing paid. PaidAt is when it was paid,
-	// UnpaidSince when it was first found unpaid, and SuspendsOn when the
-	// organization is suspended if it is still unpaid. Empty on a statement.
+	// payment is in flight, "paid" while what it received covers what it
+	// asks for, "credited" when its credit notes leave it asking for
+	// nothing, or "unpaid" once the charge failed, the day passed with
+	// nothing paid, or a card holder's dispute took the payment back. PaidAt
+	// is when it was paid, UnpaidSince when it became unpaid, and SuspendsOn
+	// when the organization is suspended if it is still unpaid. Empty on a
+	// statement.
 	PaymentStatus string     `json:"payment_status,omitempty"`
 	PaidAt        *time.Time `json:"paid_at,omitempty"`
 	UnpaidSince   *time.Time `json:"unpaid_since,omitempty"`
@@ -758,6 +761,15 @@ type Invoice struct {
 	// also on an invoice no credit note corrects.
 	CreditNotesTotal string `json:"credit_notes_total,omitempty"`
 	Owed             string `json:"owed,omitempty"`
+	// Outstanding is what is left to pay of an issued invoice: Owed less
+	// what it received, which is its payments less what was paid back to
+	// the card (Refunded) and what a card holder's dispute took back
+	// (ChargedBack). Below zero while more was paid than it asks for, until
+	// that is paid back. Refunded and ChargedBack are empty while nothing
+	// was.
+	Outstanding string `json:"outstanding,omitempty"`
+	Refunded    string `json:"refunded,omitempty"`
+	ChargedBack string `json:"charged_back,omitempty"`
 	// CreditNotes and Lines are populated only when fetching a single
 	// invoice.
 	CreditNotes []*CreditNote      `json:"credit_notes,omitempty"`
