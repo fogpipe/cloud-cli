@@ -576,6 +576,29 @@ type PaymentMethod struct {
 	StopsWithoutCard bool `json:"stops_without_card,omitempty"`
 }
 
+// Onboarding is where an organization stands with its onboarding: what comes
+// before its first billable resource. An owner completes it in the console,
+// with the invoice details set, by accepting the terms in force and asking for
+// the service to start at once.
+type Onboarding struct {
+	// Required says the organization pays and so is onboarded before its
+	// first billable resource. False for one that is not invoiced.
+	Required bool `json:"required"`
+	// Details says the invoice details are set, which onboarding waits on.
+	Details bool `json:"details"`
+	// TermsVersion is the terms version in force, the one onboarding accepts.
+	TermsVersion string `json:"terms_version"`
+	// HasAgreement says an owner has accepted some version of the terms, at
+	// onboarding or before it.
+	HasAgreement bool `json:"has_agreement"`
+	// OnboardedAt is when the organization was onboarded, OnboardedTerms the
+	// terms version accepted then and OnboardedBy the address of the person
+	// who did. All are absent until it is.
+	OnboardedAt    *time.Time `json:"onboarded_at,omitempty"`
+	OnboardedTerms string     `json:"onboarded_terms,omitempty"`
+	OnboardedBy    string     `json:"onboarded_by,omitempty"`
+}
+
 // BillingDetails is who an organization's invoices are made out to: its
 // legal name and address, and a VAT number when it is a business that has
 // one. Empty until a billing admin sets it.

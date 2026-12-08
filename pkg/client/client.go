@@ -1330,6 +1330,20 @@ func (c *Client) DeletePaymentMethod(ctx context.Context, orgID string) error {
 	return c.do(httpReq, nil)
 }
 
+// GetOnboarding returns where an org stands with its onboarding. Requires
+// read access to the org.
+func (c *Client) GetOnboarding(ctx context.Context, orgID string) (*Onboarding, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/onboarding", nil)
+	if err != nil {
+		return nil, err
+	}
+	var o Onboarding
+	if err := c.do(httpReq, &o); err != nil {
+		return nil, err
+	}
+	return &o, nil
+}
+
 // GetBillingDetails returns who an org's invoices are made out to, empty
 // until set. Requires a billing role.
 func (c *Client) GetBillingDetails(ctx context.Context, orgID string) (*BillingDetails, error) {

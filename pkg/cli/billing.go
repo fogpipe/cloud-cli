@@ -1411,6 +1411,53 @@ var billingDetailsSetCmd = &cobra.Command{
 	},
 }
 
+// billingOnboardingCmd is hidden for the reason billingDetailsCmd is.
+var billingOnboardingCmd = &cobra.Command{
+	Use:    "onboarding",
+	Short:  "Show what is left before the first billable resource",
+	Hidden: true,
+	Long: `Where the organization stands with its onboarding: the invoice details,
+then an owner accepting the terms and asking for the service to start.
+
+Reading needs read access to the organization. The details are set with
+"fpcloud billing details set"; the terms are accepted by an owner in the
+console, since agreeing is a person's act.`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		orgID, err := resolveOrgID(cmd)
+		if err != nil {
+			return err
+		}
+		c := getClient()
+		var o *client.Onboarding
+		withSpinner("Fetching onboarding...", func() {
+			o, err = c.GetOnboarding(cmd.Context(), orgID)
+		})
+		if err != nil {
+			return err
+		}
+		if isStructured(rootCmd.Flag("output").Value.String()) {
+			render(nil, nil, o)
+			return nil
+		}
+		fmt.Println(onboardingWords(o))
+		return nil
+	},
+}
+
+// onboardingWords says where an onboarding stands and what is next.
+func onboardingWords(o *client.Onboarding) string {
+	switch {
+	case !o.Required:
+		return "This organization is not invoiced: there is nothing to onboard."
+	case o.OnboardedAt != nil:
+		return "Onboarded on " + o.OnboardedAt.Format("2 January 2006") + ", under the terms of " + o.OnboardedTerms + "."
+	case !o.Details:
+		return "Not onboarded. Next: set who is invoiced with `fpcloud billing details set`, then an owner accepts the terms in the console."
+	default:
+		return "Not onboarded. The invoice details are set. Next: an owner accepts the terms of " + o.TermsVersion + " in the console."
+	}
+}
+
 // printBillingDetails prints the details as an invoice's address block reads.
 func printBillingDetails(d *client.BillingDetails) {
 	if d.LegalName == "" {
@@ -1531,7 +1578,7 @@ func init() {
 	billingCreditCmd.AddCommand(billingCreditRequestCmd, billingCreditRequestsCmd)
 
 	billingPricesCmd.Flags().Bool("published", false, "Show the public price list rather than your org's own rates")
-	billingCmd.AddCommand(billingCostCmd, billingPricesCmd, billingInvoicesCmd, billingCreditCmd, billingBudgetCmd, billingPaymentMethodCmd, billingPaymentsCmd, billingDetailsCmd)
+	billingCmd.AddCommand(billingCostCmd, billingPricesCmd, billingInvoicesCmd, billingCreditCmd, billingBudgetCmd, billingPaymentMethodCmd, billingPaymentsCmd, billingDetailsCmd, billingOnboardingCmd)
 	rootCmd.AddCommand(billingCmd)
 }
 
