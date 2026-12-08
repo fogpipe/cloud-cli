@@ -751,8 +751,40 @@ type Invoice struct {
 	Credit        string     `json:"credit,omitempty"`
 	FinalizedAt   *time.Time `json:"finalized_at,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`
-	// Lines is populated only when fetching a single invoice.
-	Lines []*InvoiceLineItem `json:"lines,omitempty"`
+	// CreditNotesTotal is what the issued invoice's credit notes took off,
+	// VAT included, and Owed what it asks for now: Due less that. A payment
+	// of it is for Owed. PaymentStatus is "credited" for one credited in
+	// full before it was paid. Both empty on a statement; CreditNotesTotal
+	// also on an invoice no credit note corrects.
+	CreditNotesTotal string `json:"credit_notes_total,omitempty"`
+	Owed             string `json:"owed,omitempty"`
+	// CreditNotes and Lines are populated only when fetching a single
+	// invoice.
+	CreditNotes []*CreditNote      `json:"credit_notes,omitempty"`
+	Lines       []*InvoiceLineItem `json:"lines,omitempty"`
+}
+
+// CreditNote corrects an issued invoice: a document of its own, issued once
+// and kept as issued, that takes Amount off the invoice, excluding VAT, with
+// VAT at the invoice's rate. A numbered invoice's credit note has a number of
+// its own; a test document's has none. VATSEK is its VAT in SEK at the
+// invoice's own exchange rate, where the invoice charged Swedish VAT.
+type CreditNote struct {
+	ID          string    `json:"id"`
+	InvoiceID   string    `json:"invoice_id"`
+	OrgID       string    `json:"org_id"`
+	Issued      string    `json:"issued"`
+	Number      string    `json:"number,omitempty"`
+	IssuedAt    time.Time `json:"issued_at"`
+	Reason      string    `json:"reason"`
+	Currency    string    `json:"currency"`
+	Amount      string    `json:"amount"`
+	VATRate     string    `json:"vat_rate"`
+	VAT         string    `json:"vat"`
+	Total       string    `json:"total"`
+	VATSEK      string    `json:"vat_sek,omitempty"`
+	SEKRate     string    `json:"sek_rate,omitempty"`
+	SEKRateDate string    `json:"sek_rate_date,omitempty"`
 }
 
 // InvoiceLineItem is one (resource type, project, rate, usage month) component

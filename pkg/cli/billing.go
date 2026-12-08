@@ -589,7 +589,12 @@ buyer and the VAT. Any other month is a statement, not a tax invoice.
   fpcloud billing invoices
   fpcloud billing invoices 2a11900f-4773-47ce-8b6e-7182e628fdbf
   fpcloud billing invoices 2a11900f-4773-47ce-8b6e-7182e628fdbf --by resource
-  fpcloud billing invoices 2a11900f-4773-47ce-8b6e-7182e628fdbf --pdf october.pdf`,
+An issued invoice is corrected by a credit note, never edited: one invoice
+lists its credit notes and what it asks for now, and --credit-note with --pdf
+writes one of them, by its number or id, exactly as it was issued.
+
+  fpcloud billing invoices 2a11900f-4773-47ce-8b6e-7182e628fdbf --pdf october.pdf
+  fpcloud billing invoices 2a11900f-4773-47ce-8b6e-7182e628fdbf --credit-note FCN-00003 --pdf credit.pdf`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		orgID, err := resolveOrgID(cmd)
@@ -599,10 +604,15 @@ buyer and the VAT. Any other month is a statement, not a tax invoice.
 		c := getClient()
 		by, _ := cmd.Flags().GetString("by")
 		pdfPath, _ := cmd.Flags().GetString("pdf")
+		creditNote, _ := cmd.Flags().GetString("credit-note")
 		if len(args) == 1 {
 			switch {
 			case by != "" && pdfPath != "":
 				return fmt.Errorf("--by and --pdf are two readings of one invoice; ask for one")
+			case creditNote != "" && pdfPath == "":
+				return fmt.Errorf("--credit-note names the credit note --pdf writes; give both")
+			case creditNote != "":
+				return saveCreditNote(cmd, c, orgID, args[0], creditNote, pdfPath)
 			case pdfPath != "":
 				return saveInvoiceStatement(cmd, c, orgID, args[0], pdfPath)
 			case by != "":
@@ -610,8 +620,8 @@ buyer and the VAT. Any other month is a statement, not a tax invoice.
 			}
 			return showInvoice(cmd, c, orgID, args[0])
 		}
-		if by != "" || pdfPath != "" {
-			return fmt.Errorf("--by and --pdf read one invoice; name it")
+		if by != "" || pdfPath != "" || creditNote != "" {
+			return fmt.Errorf("--by, --pdf and --credit-note read one invoice; name it")
 		}
 
 		var invoices []*client.Invoice
@@ -911,6 +921,19 @@ func showInvoice(cmd *cobra.Command, c *client.Client, orgID, invoiceID string) 
 		fmt.Printf("  VAT in SEK: %s (ECB rate %s of %s)\n", inv.VATSEK, inv.SEKRate, inv.SEKRateDate)
 	}
 	fmt.Printf("  To pay: %s %s\n", inv.Due, inv.Currency)
+	if len(inv.CreditNotes) > 0 {
+		fmt.Println()
+		notes := make([][]string, len(inv.CreditNotes))
+		for i, cn := range inv.CreditNotes {
+			number := cn.Number
+			if number == "" {
+				number = "(test)"
+			}
+			notes[i] = []string{number, cn.IssuedAt.UTC().Format("2006-01-02"), "-" + cn.Total + " " + cn.Currency, cn.Reason, cn.ID}
+		}
+		renderTable([]string{"CREDIT NOTE", "DATE", "CREDITED", "REASON", "ID"}, notes)
+		fmt.Printf("\n  Now asks for: %s %s\n", inv.Owed, inv.Currency)
+	}
 	if words := invoicePaymentWords(inv); words != "" {
 		fmt.Println("  " + words)
 	}
@@ -930,6 +953,8 @@ func invoicePaymentWords(inv *client.Invoice) string {
 		return "Paid"
 	case "processing":
 		return "Payment in progress"
+	case "credited":
+		return "Credited in full: nothing is to be paid"
 	case "scheduled":
 		if inv.DueBy == "card" {
 			return "The card on file is charged on " + inv.ChargeOn
@@ -977,6 +1002,49 @@ func saveInvoiceStatement(cmd *cobra.Command, c *client.Client, orgID, invoiceID
 	var err error
 	withSpinner("Fetching the document...", func() {
 		body, err = c.InvoiceStatement(cmd.Context(), orgID, invoiceID)
+	})
+	if err != nil {
+		return err
+	}
+	defer body.Close()
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	n, err := io.Copy(f, body)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return fmt.Errorf("writing %s: %w", path, err)
+	}
+	fmt.Printf("Wrote %s (%d bytes).\n", path, n)
+	return nil
+}
+
+// saveCreditNote writes one credit note of an invoice, named by its number or
+// id, to path as the PDF it was issued as.
+func saveCreditNote(cmd *cobra.Command, c *client.Client, orgID, invoiceID, ref, path string) error {
+	var inv *client.Invoice
+	var err error
+	withSpinner("Fetching invoice...", func() {
+		inv, err = c.GetInvoice(cmd.Context(), orgID, invoiceID)
+	})
+	if err != nil {
+		return err
+	}
+	var id string
+	for _, cn := range inv.CreditNotes {
+		if cn.ID == ref || (cn.Number != "" && cn.Number == ref) {
+			id = cn.ID
+		}
+	}
+	if id == "" {
+		return fmt.Errorf("invoice %s has no credit note %q; fpcloud billing invoices %s lists them", invoiceID, ref, invoiceID)
+	}
+	var body io.ReadCloser
+	withSpinner("Fetching the document...", func() {
+		body, err = c.CreditNoteDocument(cmd.Context(), orgID, invoiceID, id)
 	})
 	if err != nil {
 		return err
@@ -1433,6 +1501,7 @@ func init() {
 	billingCostCmd.Flags().String("resource", "", "One app, database, job, runner or bucket, by name or id")
 	billingInvoicesCmd.Flags().String("by", "", "Read one invoice's usage by any of project, resource, type, combined, and/or month, day, hour")
 	billingInvoicesCmd.Flags().String("pdf", "", "Write one invoice as a PDF statement to this file")
+	billingInvoicesCmd.Flags().String("credit-note", "", "With --pdf, write this credit note of the invoice instead, by its number or id")
 
 	billingBudgetSetCmd.Flags().String("amount", "", "Target spend for the period, e.g. 250 (required)")
 	billingBudgetSetCmd.Flags().String("currency", "", "Currency (default EUR)")

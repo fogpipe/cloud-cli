@@ -1160,6 +1160,30 @@ func (c *Client) InvoiceUsage(ctx context.Context, orgID, invoiceID string, quer
 	return &report, nil
 }
 
+// CreditNoteDocument reads one credit note of an invoice as the PDF it was
+// issued as. The caller reads and closes the body. Gated as the invoice is.
+func (c *Client) CreditNoteDocument(ctx context.Context, orgID, invoiceID, creditNoteID string) (io.ReadCloser, error) {
+	path := "/api/v1/orgs/" + orgID + "/billing/invoices/" + invoiceID + "/credit-notes/" + creditNoteID + "/document.pdf"
+	httpReq, err := c.newRequest(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Accept", "application/pdf")
+	resp, err := c.HTTPClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("executing request: %w", err)
+	}
+	if resp.StatusCode >= 400 {
+		defer resp.Body.Close()
+		apiErr := &APIError{StatusCode: resp.StatusCode}
+		if err := json.NewDecoder(resp.Body).Decode(apiErr); err != nil {
+			return nil, &APIError{StatusCode: resp.StatusCode, Message: fmt.Sprintf("HTTP %d", resp.StatusCode)}
+		}
+		return nil, apiErr
+	}
+	return resp.Body, nil
+}
+
 // InvoiceStatement reads one invoice as a PDF statement: the month's totals
 // and its lines as billed, the document a tenant forwards to their
 // bookkeeping. The caller reads and closes the body. Gated as the invoice is.
