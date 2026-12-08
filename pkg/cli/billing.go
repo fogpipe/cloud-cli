@@ -1560,7 +1560,7 @@ func init() {
 	billingInvoicesCmd.Flags().String("credit-note", "", "With --pdf, write this credit note of the invoice instead, by its number or id")
 
 	billingBudgetSetCmd.Flags().String("amount", "", "Target spend for the period, e.g. 250 (required)")
-	billingBudgetSetCmd.Flags().String("currency", "", "Currency (default EUR)")
+	billingBudgetSetCmd.Flags().String("currency", "", "Currency of the amount (default: the one the organization is billed in; another is refused)")
 	billingBudgetSetCmd.Flags().IntSlice("alert-at", nil, "Percentages to alert at (default 50,90,100)")
 	billingBudgetCmd.AddCommand(billingBudgetShowCmd, billingBudgetSetCmd, billingBudgetUnsetCmd)
 	billingPaymentMethodDeleteCmd.Flags().BoolP("yes", "y", false, "Skip the confirmation prompt")
