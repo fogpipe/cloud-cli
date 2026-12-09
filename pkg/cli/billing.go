@@ -1375,7 +1375,8 @@ var billingDetailsSetCmd = &cobra.Command{
     --address "Storgatan 1" --postal-code "211 34" --city Malmö --country SE \
     --vat-number SE556000000001
   fpcloud billing details set --name "Anna Andersson" \
-    --address "Storgatan 1" --postal-code "211 34" --city Malmö --country SE`,
+    --address "Storgatan 1" --postal-code "211 34" --city Malmö --country SE
+  fpcloud billing details set --name "Anna Andersson" --country SE   # the address can follow, until it is set`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		orgID, err := resolveOrgID(cmd)
 		if err != nil {
@@ -1451,12 +1452,14 @@ func onboardingWords(o *client.Onboarding) string {
 		return "This organization is not invoiced: there is nothing to onboard."
 	case o.OnboardedAt != nil:
 		return "Onboarded on " + o.OnboardedAt.Format("2 January 2006") + ", under the terms of " + o.OnboardedTerms + "."
+	case o.Held:
+		return "Not onboarded, and it does not have to be yet: this organization runs on its credit alone and is stopped when the credit is used up. Setting up billing in the console (invoice details, a card, then an owner's confirmation) lets it continue past the credit."
 	case !o.Details:
-		return "Not onboarded. Next: set who is invoiced with `fpcloud billing details set`, then a card is added and an owner places the order in the console."
+		return "Not onboarded, so nothing that costs money can be created. Next: set who is invoiced with `fpcloud billing details set`, then a card is added and an owner confirms in the console."
 	case !o.Card:
-		return "Not onboarded. The invoice details are set. Next: a billing admin adds a card in the console, then an owner places the order there."
+		return "Not onboarded, so nothing that costs money can be created. The invoice details are set. Next: a billing admin adds a card in the console, then an owner confirms there."
 	default:
-		return "Not onboarded. The invoice details are set and a card is on file. Next: an owner places the order under the terms of " + o.TermsVersion + " in the console."
+		return "Not onboarded, so nothing that costs money can be created. The invoice details are set and a card is on file. Next: an owner confirms under the terms of " + o.TermsVersion + " in the console."
 	}
 }
 
@@ -1467,6 +1470,12 @@ func printBillingDetails(d *client.BillingDetails) {
 		return
 	}
 	fmt.Println(d.LegalName)
+	// A name and a country alone, before the address is given.
+	if d.AddressLine1 == "" {
+		fmt.Println(d.Country)
+		fmt.Println("No address yet: invoices need one. `fpcloud billing details set` with the address to complete them.")
+		return
+	}
 	fmt.Println(d.AddressLine1)
 	if d.AddressLine2 != "" {
 		fmt.Println(d.AddressLine2)

@@ -581,13 +581,18 @@ type PaymentMethod struct {
 // with the invoice details set, by accepting the terms in force and asking for
 // the service to start at once.
 type Onboarding struct {
-	// Required says the organization pays and so is onboarded before its
-	// first billable resource. False for one that is not invoiced.
+	// Required says the organization pays and so is onboarded before a
+	// billable resource it could owe for. False for one that is not invoiced.
 	Required bool `json:"required"`
-	// Details says the invoice details are set, which onboarding waits on.
+	// Details says the invoice details are whole, name and address, which
+	// onboarding waits on. A name and a country alone are not.
 	Details bool `json:"details"`
 	// Card says a card is on file, which onboarding waits on as well.
 	Card bool `json:"card"`
+	// Held says the organization runs on its credit alone and is stopped
+	// when the credit is used up: it cannot owe, so its priced resources
+	// are created without an onboarding.
+	Held bool `json:"held"`
 	// TermsVersion is the terms version in force, the one onboarding accepts.
 	TermsVersion string `json:"terms_version"`
 	// HasAgreement says an owner has accepted some version of the terms, at

@@ -20,6 +20,9 @@ func TestOnboardingWords(t *testing.T) {
 		"fpcloud billing details set")
 	assert.Contains(t, onboardingWords(&client.Onboarding{Required: true, Details: true, TermsVersion: "2026-11-20"}),
 		"a billing admin adds a card")
-	assert.Equal(t, "Not onboarded. The invoice details are set and a card is on file. Next: an owner places the order under the terms of 2026-11-20 in the console.",
+	assert.Equal(t, "Not onboarded, so nothing that costs money can be created. The invoice details are set and a card is on file. Next: an owner confirms under the terms of 2026-11-20 in the console.",
 		onboardingWords(&client.Onboarding{Required: true, Details: true, Card: true, TermsVersion: "2026-11-20"}))
+	// One that runs on its credit alone is told it has nothing to do yet.
+	assert.Contains(t, onboardingWords(&client.Onboarding{Required: true, Held: true, TermsVersion: "2026-11-20"}),
+		"does not have to be yet")
 }
