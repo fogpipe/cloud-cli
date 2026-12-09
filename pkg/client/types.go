@@ -595,6 +595,9 @@ type Onboarding struct {
 	Held bool `json:"held"`
 	// TermsVersion is the terms version in force, the one onboarding accepts.
 	TermsVersion string `json:"terms_version"`
+	// DPAVersion is the version in force of the data processing agreement,
+	// accepted with the terms.
+	DPAVersion string `json:"dpa_version"`
 	// HasAgreement says an owner has accepted some version of the terms, at
 	// onboarding or before it.
 	HasAgreement bool `json:"has_agreement"`
