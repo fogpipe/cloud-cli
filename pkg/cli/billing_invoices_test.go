@@ -156,4 +156,14 @@ func TestInvoiceRowsNameAnIssuedInvoiceAndWhatIsToBePaid(t *testing.T) {
 	assert.Equal(t, []string{"2026-11", "finalized", "FC-00007", "50.00 EUR", "paid", "i"}, rows[0])
 	assert.Equal(t, []string{"2026-11", "finalized", "test", "40.00 EUR", "scheduled", "t"}, rows[1])
 	assert.Equal(t, []string{"2026-11", "finalized", "", "3.00 EUR", "", "s"}, rows[2])
+
+	// One its credit notes took down is listed at what it asks for now, so a
+	// month credited in full does not read as an amount to pay.
+	_, rows = invoiceRows([]*client.Invoice{
+		{ID: "c", PeriodStart: period, Status: "finalized", Currency: "EUR", Total: "40.00", Issued: "invoice", Number: "FC-00008", VAT: "10.00", Due: "50.00", CreditNotesTotal: "50.00", Owed: "0.00", PaymentStatus: "credited"},
+		{ID: "p", PeriodStart: period, Status: "finalized", Currency: "EUR", Total: "40.00", Issued: "invoice", Number: "FC-00009", VAT: "10.00", Due: "50.00", CreditNotesTotal: "12.50", Owed: "37.50", PaymentStatus: "unpaid"},
+	})
+	assert.Equal(t, []string{"2026-11", "finalized", "FC-00008", "0.00 EUR", "credited", "c"}, rows[0])
+	assert.Equal(t, []string{"2026-11", "finalized", "FC-00009", "37.50 EUR", "unpaid", "p"}, rows[1])
 }
+

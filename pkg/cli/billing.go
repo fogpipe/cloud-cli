@@ -702,9 +702,13 @@ func invoiceName(inv *client.Invoice) string {
 	return inv.Number
 }
 
-// invoiceDue is what is to be paid: an issued invoice's total with its VAT,
-// a statement's total.
+// invoiceDue is what the month asks for: an issued invoice's total with its
+// VAT, less what its credit notes took off, and a statement's total. An
+// invoice credited in full asks for nothing, which is what its row says.
 func invoiceDue(inv *client.Invoice) string {
+	if inv.Owed != "" {
+		return inv.Owed
+	}
 	if inv.Due != "" {
 		return inv.Due
 	}
