@@ -166,4 +166,3 @@ func TestInvoiceRowsNameAnIssuedInvoiceAndWhatIsToBePaid(t *testing.T) {
 	assert.Equal(t, []string{"2026-11", "finalized", "FC-00008", "0.00 EUR", "credited", "c"}, rows[0])
 	assert.Equal(t, []string{"2026-11", "finalized", "FC-00009", "37.50 EUR", "unpaid", "p"}, rows[1])
 }
-
