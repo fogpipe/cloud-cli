@@ -586,6 +586,8 @@ type Onboarding struct {
 	Required bool `json:"required"`
 	// Details says the invoice details are set, which onboarding waits on.
 	Details bool `json:"details"`
+	// Card says a card is on file, which onboarding waits on as well.
+	Card bool `json:"card"`
 	// TermsVersion is the terms version in force, the one onboarding accepts.
 	TermsVersion string `json:"terms_version"`
 	// HasAgreement says an owner has accepted some version of the terms, at

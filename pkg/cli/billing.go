@@ -1452,9 +1452,11 @@ func onboardingWords(o *client.Onboarding) string {
 	case o.OnboardedAt != nil:
 		return "Onboarded on " + o.OnboardedAt.Format("2 January 2006") + ", under the terms of " + o.OnboardedTerms + "."
 	case !o.Details:
-		return "Not onboarded. Next: set who is invoiced with `fpcloud billing details set`, then an owner accepts the terms in the console."
+		return "Not onboarded. Next: set who is invoiced with `fpcloud billing details set`, then a card is added and an owner places the order in the console."
+	case !o.Card:
+		return "Not onboarded. The invoice details are set. Next: a billing admin adds a card in the console, then an owner places the order there."
 	default:
-		return "Not onboarded. The invoice details are set. Next: an owner accepts the terms of " + o.TermsVersion + " in the console."
+		return "Not onboarded. The invoice details are set and a card is on file. Next: an owner places the order under the terms of " + o.TermsVersion + " in the console."
 	}
 }
 
