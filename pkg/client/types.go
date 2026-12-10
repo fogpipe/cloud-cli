@@ -683,11 +683,13 @@ type Mandate struct {
 	Text    string `json:"text"`
 }
 
-// PayInvoiceRequest says how an invoice is paid: on the payment provider's
-// checkout, the default, or by charging the card on file, for an invoice
-// already found unpaid. Consent, on a checkout, is the version of the card
-// mandate the person agreed to: the card the invoice is paid with is then kept
-// as the card on file. A version that is not the current one is refused.
+// PayInvoiceRequest says which of two ways an invoice is paid, exactly one
+// of them; a request naming neither is refused. CardOnFile charges the card
+// on file, for an invoice found unpaid or issued with no card on file.
+// Consent, the version of the card mandate the person agreed to, opens the
+// payment provider's checkout, and the card the invoice is paid with there is
+// kept as the card on file, replacing one already there. A version that is
+// not the current one is refused.
 type PayInvoiceRequest struct {
 	CardOnFile bool   `json:"card_on_file,omitempty"`
 	Consent    string `json:"consent,omitempty"`

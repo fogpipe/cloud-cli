@@ -1288,11 +1288,13 @@ func (c *Client) SetPaymentMethod(ctx context.Context, orgID string, req SetPaym
 	return &pm, nil
 }
 
-// PayInvoice starts a card payment of an issued invoice: on the payment
-// provider's checkout, or continues the one already open for it, where the
-// answer's CheckoutURL is where it is completed; or with req.CardOnFile, for
-// an invoice whose charge on its day failed or that had no card then, a
-// charge of the card on file now. The answer's PaymentID is the payment,
+// PayInvoice starts a card payment of an issued invoice, in the way req
+// names: with req.Consent on the payment provider's checkout, or it continues
+// the one already open for it, where the answer's CheckoutURL is where it is
+// completed and the card paid with is kept as the card on file; or with
+// req.CardOnFile, for an invoice whose charge on its day failed or that had
+// no card when issued, a charge of the card on file now. The answer's
+// PaymentID is the payment,
 // whose own read says how it ended. Requires billing.admin, and a person
 // rather than a service account.
 func (c *Client) PayInvoice(ctx context.Context, orgID, invoiceID string, req PayInvoiceRequest) (*InvoicePayment, error) {
