@@ -683,6 +683,15 @@ type Mandate struct {
 	Text    string `json:"text"`
 }
 
+// InvoicePaymentInFlight names the payment of an invoice that has not
+// finished. Purpose is "charge" for the card on file being charged, which
+// nobody has to act on, and "pay_now" for a checkout a person opened, which
+// may have been left unfinished.
+type InvoicePaymentInFlight struct {
+	ID      string `json:"id"`
+	Purpose string `json:"purpose"`
+}
+
 // PayInvoiceRequest says which of two ways an invoice is paid, exactly one
 // of them; a request naming neither is refused. CardOnFile charges the card
 // on file, for an invoice found unpaid or issued with no card on file.
@@ -775,10 +784,12 @@ type Invoice struct {
 	// Credit is what the credit line took off this invoice, as a
 	// positive amount; absent on an invoice with no credit line. Usage at
 	// the organization's rates is Total plus Credit.
-	// DueBy is how an issued invoice is paid, decided when it is issued:
-	// "card", charged to the card on file on ChargeOn, or "pay_now", paid on
-	// the invoice's page by then. ChargeOn is that day (YYYY-MM-DD), three
-	// days after issue. Both empty on a statement.
+	// DueBy is how an issued invoice is paid: "card", charged to the card on
+	// file on ChargeOn, or "pay_now", paid on the invoice's page by then.
+	// Until the invoice is found unpaid it follows the card on file: a card
+	// added after it was issued is charged for it on ChargeOn. ChargeOn is
+	// that day (YYYY-MM-DD), three days after issue. Both empty on a
+	// statement.
 	DueBy    string `json:"due_by,omitempty"`
 	ChargeOn string `json:"charge_on,omitempty"`
 	// PaymentStatus is "scheduled" until ChargeOn, "processing" while a
@@ -793,9 +804,12 @@ type Invoice struct {
 	PaidAt        *time.Time `json:"paid_at,omitempty"`
 	UnpaidSince   *time.Time `json:"unpaid_since,omitempty"`
 	SuspendsOn    *time.Time `json:"suspends_on,omitempty"`
-	Credit        string     `json:"credit,omitempty"`
-	FinalizedAt   *time.Time `json:"finalized_at,omitempty"`
-	CreatedAt     time.Time  `json:"created_at"`
+	// InFlight is the payment of this invoice that is in flight while
+	// PaymentStatus is "processing": its own read says how it stands.
+	InFlight    *InvoicePaymentInFlight `json:"payment_in_flight,omitempty"`
+	Credit      string                  `json:"credit,omitempty"`
+	FinalizedAt *time.Time              `json:"finalized_at,omitempty"`
+	CreatedAt   time.Time               `json:"created_at"`
 	// CreditNotesTotal is what the issued invoice's credit notes took off,
 	// VAT included, and Owed what it asks for now: Due less that. A payment
 	// of it is for Owed. PaymentStatus is "credited" for one credited in

@@ -965,6 +965,14 @@ func invoicePaymentWords(inv *client.Invoice) string {
 		}
 		return "Paid"
 	case "processing":
+		if inv.InFlight != nil {
+			switch inv.InFlight.Purpose {
+			case "charge":
+				return "The card on file is being charged"
+			case "pay_now":
+				return "A payment was started in the console and has not finished"
+			}
+		}
 		return "Payment in progress"
 	case "credited":
 		return "Credited in full: nothing is to be paid"

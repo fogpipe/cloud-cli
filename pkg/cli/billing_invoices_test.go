@@ -166,3 +166,16 @@ func TestInvoiceRowsNameAnIssuedInvoiceAndWhatIsToBePaid(t *testing.T) {
 	assert.Equal(t, []string{"2026-11", "finalized", "FC-00008", "0.00 EUR", "credited", "c"}, rows[0])
 	assert.Equal(t, []string{"2026-11", "finalized", "FC-00009", "37.50 EUR", "unpaid", "p"}, rows[1])
 }
+
+// An invoice with a payment in flight says which kind it is: the card on
+// file being charged asks for nothing, a checkout a person opened may have
+// been left unfinished. One that names none says only that one is in
+// progress.
+func TestAnInvoiceInProgressSaysWhichPaymentItIs(t *testing.T) {
+	inv := &client.Invoice{PaymentStatus: "processing"}
+	assert.Equal(t, "Payment in progress", invoicePaymentWords(inv))
+	inv.InFlight = &client.InvoicePaymentInFlight{ID: "p", Purpose: "charge"}
+	assert.Equal(t, "The card on file is being charged", invoicePaymentWords(inv))
+	inv.InFlight.Purpose = "pay_now"
+	assert.Equal(t, "A payment was started in the console and has not finished", invoicePaymentWords(inv))
+}
