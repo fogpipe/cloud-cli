@@ -137,3 +137,57 @@ func TestIdentityTokenFile(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestAnIdentityTokenIsAskedForWithThePodsTokenAndNoCredential(t *testing.T) {
+	var asked []IdentityTokenRequest
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/v1/auth/identity-token" || r.Method != http.MethodPost {
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		if r.Header.Get("Authorization") != "" {
+			t.Errorf("the request carried a credential: %q", r.Header.Get("Authorization"))
+		}
+		var req IdentityTokenRequest
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Errorf("decode: %v", err)
+		}
+		asked = append(asked, req)
+		json.NewEncoder(w).Encode(IdentityTokenResponse{Token: "jwt-for-" + req.SubjectToken, ExpiresAt: time.Now().Add(5 * time.Minute)})
+	}))
+	defer srv.Close()
+
+	path := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(path, []byte("first\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := NewWithPodIdentity(srv.URL, path)
+	got, err := c.IdentityToken(context.Background(), "https://api.anthropic.com")
+	if err != nil {
+		t.Fatalf("IdentityToken: %v", err)
+	}
+	if got != "jwt-for-first" {
+		t.Fatalf("token = %q", got)
+	}
+	if err := os.WriteFile(path, []byte("rotated\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err = c.IdentityToken(context.Background(), "https://api.anthropic.com")
+	if err != nil {
+		t.Fatalf("IdentityToken after rotation: %v", err)
+	}
+	if got != "jwt-for-rotated" {
+		t.Fatalf("the rotated token file was not read again: %q", got)
+	}
+	if len(asked) != 2 || asked[0].Audience != "https://api.anthropic.com" || asked[1].SubjectToken != "rotated" {
+		t.Fatalf("requests = %+v", asked)
+	}
+}
+
+func TestAClientWithoutAPodIdentityCannotAskForAnIdentityToken(t *testing.T) {
+	_, err := New("https://api.example", "fp-key").IdentityToken(context.Background(), "https://api.anthropic.com")
+	if err != ErrNoPodIdentity {
+		t.Fatalf("err = %v, want ErrNoPodIdentity", err)
+	}
+}

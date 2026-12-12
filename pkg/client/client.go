@@ -1999,6 +1999,21 @@ func (c *Client) UpdateAppCommand(ctx context.Context, id string, command, args,
 	return &app, nil
 }
 
+func (c *Client) UpdateAppIdentityAudiences(ctx context.Context, id string, audiences []string) (*App, error) {
+	if audiences == nil {
+		audiences = []string{}
+	}
+	httpReq, err := c.newRequest(ctx, http.MethodPut, "/api/v1/apps/"+id+"/identity-audiences", UpdateIdentityAudiencesRequest{Audiences: audiences})
+	if err != nil {
+		return nil, err
+	}
+	var app App
+	if err := c.do(httpReq, &app); err != nil {
+		return nil, err
+	}
+	return &app, nil
+}
+
 // UpdateAppRoutes replaces an app's per-route visibility carve-outs (#501). The
 // list is replace-in-full: an empty one clears every carve-out and puts all
 // paths back under the app-wide ingress.

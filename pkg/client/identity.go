@@ -2,6 +2,7 @@ package client
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -121,13 +122,9 @@ func (p *PodIdentity) Token(ctx context.Context) (string, error) {
 	if p.key != "" && p.now().Add(identityRefreshMargin).Before(p.expires) {
 		return p.key, nil
 	}
-	raw, err := os.ReadFile(p.path)
+	subject, err := p.subjectToken()
 	if err != nil {
-		return "", fmt.Errorf("reading the identity token %s: %w", p.path, err)
-	}
-	subject := strings.TrimSpace(string(raw))
-	if subject == "" {
-		return "", fmt.Errorf("the identity token %s is empty", p.path)
+		return "", err
 	}
 	resp, err := p.exchange.ExchangeToken(ctx, subject, "")
 	if err != nil {
@@ -136,4 +133,61 @@ func (p *PodIdentity) Token(ctx context.Context) (string, error) {
 	p.key = resp.AccessToken
 	p.expires = p.now().Add(time.Duration(resp.ExpiresIn) * time.Second)
 	return p.key, nil
+}
+
+type IdentityTokenRequest struct {
+	SubjectToken string `json:"subject_token"`
+	Audience     string `json:"audience"`
+}
+
+type IdentityTokenResponse struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (c *Client) RequestIdentityToken(ctx context.Context, subjectToken, audience string) (*IdentityTokenResponse, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/auth/identity-token", IdentityTokenRequest{SubjectToken: subjectToken, Audience: audience})
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Del("Authorization")
+	var resp IdentityTokenResponse
+	if err := c.do(httpReq, &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+func (p *PodIdentity) subjectToken() (string, error) {
+	raw, err := os.ReadFile(p.path)
+	if err != nil {
+		return "", fmt.Errorf("reading the identity token %s: %w", p.path, err)
+	}
+	subject := strings.TrimSpace(string(raw))
+	if subject == "" {
+		return "", fmt.Errorf("the identity token %s is empty", p.path)
+	}
+	return subject, nil
+}
+
+func (p *PodIdentity) IdentityToken(ctx context.Context, audience string) (string, error) {
+	subject, err := p.subjectToken()
+	if err != nil {
+		return "", err
+	}
+	resp, err := p.exchange.RequestIdentityToken(ctx, subject, audience)
+	if err != nil {
+		return "", fmt.Errorf("requesting an identity token for %s: %w", audience, err)
+	}
+	return resp.Token, nil
+}
+
+var ErrNoPodIdentity = errors.New("this client does not run as an app's pod identity")
+
+func (c *Client) IdentityToken(ctx context.Context, audience string) (string, error) {
+	pod, ok := c.TokenSource.(*PodIdentity)
+	if !ok {
+		return "", ErrNoPodIdentity
+	}
+	return pod.IdentityToken(ctx, audience)
 }

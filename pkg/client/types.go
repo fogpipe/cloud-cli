@@ -1002,9 +1002,11 @@ type App struct {
 	// exchanged at POST /auth/token for a short-lived credential (ADR-285);
 	// pkg/client does the exchange on its own when the file is named by
 	// FPCLOUD_IDENTITY_TOKEN_FILE.
-	ServiceAccountID  string `json:"service_account_id"`
-	ServiceAccount    string `json:"service_account"`
-	IdentityTokenFile string `json:"identity_token_file"`
+	ServiceAccountID  string   `json:"service_account_id"`
+	ServiceAccount    string   `json:"service_account"`
+	IdentityTokenFile string   `json:"identity_token_file"`
+	IdentitySubject   string   `json:"identity_subject"`
+	IdentityAudiences []string `json:"identity_audiences"`
 	// ClusterToken is operator-set: the pods also carry their ServiceAccount's
 	// token for the cluster's own API, for the one dashboard the platform runs.
 	ClusterToken    bool             `json:"cluster_token,omitempty"`
@@ -1240,6 +1242,10 @@ type UpdateCommandRequest struct {
 	Command        *[]string `json:"command,omitempty"`
 	Args           *[]string `json:"args,omitempty"`
 	ReleaseCommand *[]string `json:"release_command,omitempty"`
+}
+
+type UpdateIdentityAudiencesRequest struct {
+	Audiences []string `json:"audiences"`
 }
 
 // UpdateRoutesRequest replaces an app's per-route visibility carve-outs (#501).

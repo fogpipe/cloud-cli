@@ -1251,6 +1251,11 @@ var appUpdateCmd = &cobra.Command{
                   from its first request, use app create --firewall.
   --no-firewall   Detach the app's firewall, and wait until the edge has
                   stopped enforcing it.
+  --identity-audience
+                  An audience the app's pods may ask a token for, to prove who
+                  they are to that party (repeatable). Passing the flag sets the
+                  whole list; --identity-audience= clears it. See fpcloud docs
+                  workload-identity.
 `,
 	Args: cobra.MaximumNArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -1285,9 +1290,20 @@ var appUpdateCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		var audiences *[]string
+		if cmd.Flags().Changed("identity-audience") {
+			given, _ := cmd.Flags().GetStringArray("identity-audience")
+			kept := []string{}
+			for _, a := range given {
+				if strings.TrimSpace(a) != "" {
+					kept = append(kept, strings.TrimSpace(a))
+				}
+			}
+			audiences = &kept
+		}
 
-		if displayName == "" && !slugChanged && command == nil && cmdArgs == nil && releaseCommand == nil && !securityContextChanged && firewall == nil {
-			return fmt.Errorf("nothing to update: pass --display-name, --slug, --command, --arg, --release-command, the hardening flags, --clear-security-context, --firewall and/or --no-firewall")
+		if displayName == "" && !slugChanged && command == nil && cmdArgs == nil && releaseCommand == nil && !securityContextChanged && firewall == nil && audiences == nil {
+			return fmt.Errorf("nothing to update: pass --display-name, --slug, --command, --arg, --release-command, the hardening flags, --clear-security-context, --firewall, --no-firewall and/or --identity-audience")
 		}
 
 		outputFormat := rootCmd.Flag("output").Value.String()
@@ -1316,6 +1332,12 @@ var appUpdateCmd = &cobra.Command{
 				// nil clears it; securityContextFromFlags already returns nil when
 				// no hardening flag was passed, which is exactly what --clear means.
 				app, updErr = c.SetAppSecurityContext(context.Background(), appID, securityContext)
+				if updErr != nil {
+					return
+				}
+			}
+			if audiences != nil {
+				app, updErr = c.UpdateAppIdentityAudiences(context.Background(), appID, *audiences)
 				if updErr != nil {
 					return
 				}
@@ -1589,22 +1611,58 @@ var appIdentityCmd = &cobra.Command{
 
 		outputFormat := rootCmd.Flag("output").Value.String()
 		if isStructured(outputFormat) {
-			return renderData(map[string]string{
+			return renderData(map[string]any{
 				"app_id":              app.ID,
 				"app_name":            app.Name,
 				"service_account_id":  app.ServiceAccountID,
 				"service_account":     app.ServiceAccount,
 				"identity_token_file": app.IdentityTokenFile,
+				"identity_subject":    app.IdentitySubject,
+				"identity_audiences":  app.IdentityAudiences,
 			})
 		}
 
+		audiences := "none: pass --identity-audience to app update"
+		if len(app.IdentityAudiences) > 0 {
+			audiences = strings.Join(app.IdentityAudiences, ", ")
+		}
 		fmt.Println(renderInfoBox("Identity", [][]string{
 			{"App", app.Name},
 			{"Service Account", app.ServiceAccount},
 			{"Grants", "fpcloud iam list   (it holds nothing until granted)"},
 			{"In the pod", app.IdentityTokenFile + "  (FPCLOUD_IDENTITY_TOKEN_FILE)"},
 			{"Authenticates", "the token is exchanged at POST /auth/token; pkg/client and fpcloud do it on their own"},
+			{"Subject", app.IdentitySubject},
+			{"Audiences", audiences},
+			{"To a third party", "fpcloud app identity-token --audience <audience>, from the app's own pod"},
 		}))
+		return nil
+	},
+}
+
+var appIdentityTokenCmd = &cobra.Command{
+	Use:   "identity-token",
+	Short: "Print a token proving this pod is its app, for one audience",
+	Long: `Print a token proving that the pod this runs in is its app, minted for
+one audience the app declares (app update --identity-audience). Run it inside
+the app's own pod: it reads the pod's identity token from
+FPCLOUD_IDENTITY_TOKEN_FILE. The token is valid for five minutes and names the
+app by ids; ask for a new one each time a party needs one.`,
+	Args: cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		audience, _ := cmd.Flags().GetString("audience")
+		if audience == "" {
+			return fmt.Errorf("--audience is required")
+		}
+		path := client.IdentityTokenFile()
+		if path == "" {
+			return fmt.Errorf("%s is not set: run this inside an app's pod", client.IdentityTokenFileEnv)
+		}
+		token, err := client.NewPodIdentity(resolveAPIURL(), path).IdentityToken(cmd.Context(), audience)
+		if err != nil {
+			return err
+		}
+		fmt.Println(token)
 		return nil
 	},
 }
@@ -2058,6 +2116,8 @@ func init() {
 	appRollbackCmd.Flags().BoolP("yes", "y", false, "Roll back without confirming when the rollback crosses a release command")
 
 	appUpdateCmd.Flags().String("display-name", "", "New cosmetic display name (the frozen app name is unchanged)")
+	appUpdateCmd.Flags().StringArray("identity-audience", nil, "An audience the app's pods may ask a token for (repeatable; sets the whole list, empty clears it)")
+	appIdentityTokenCmd.Flags().String("audience", "", "The party the token is for, as it names itself (e.g. https://api.anthropic.com)")
 	appUpdateCmd.Flags().String("slug", "", "Set the vanity URL slug (<slug>.<tenant-domain>); pass --slug \"\" to clear it back to the derived host (always-on apps)")
 	appUpdateCmd.Flags().StringArray("command", nil, "Override the container entrypoint (repeatable; pass with no value to clear back to the image ENTRYPOINT)")
 	appUpdateCmd.Flags().StringArray("arg", nil, "Container argument (repeatable; pass with no value to clear back to the image CMD)")
@@ -2071,7 +2131,7 @@ func init() {
 
 	appCVEsCmd.Flags().String("min-severity", "", minSeverityUsage)
 
-	appCmd.AddCommand(appCreateCmd, appListCmd, appGetCmd, appDeployCmd, appReconcileCmd, appRestartCmd, appUpgradeCmd, appUpdateCmd, appDeleteCmd, appLogsCmd, appEventsCmd, appScaleCmd, appSetRoutesCmd, appSetMountsCmd, appSetProbesCmd, appRollbackCmd, appVersionCmd, appCVEsCmd, appIdentityCmd, appDeploymentsCmd, appExecCmd)
+	appCmd.AddCommand(appCreateCmd, appListCmd, appGetCmd, appDeployCmd, appReconcileCmd, appRestartCmd, appUpgradeCmd, appUpdateCmd, appDeleteCmd, appLogsCmd, appEventsCmd, appScaleCmd, appSetRoutesCmd, appSetMountsCmd, appSetProbesCmd, appRollbackCmd, appVersionCmd, appCVEsCmd, appIdentityCmd, appIdentityTokenCmd, appDeploymentsCmd, appExecCmd)
 	appExecCmd.Flags().String("container", "", "Container to run in (default: the pod's first)")
 	appExecCmd.Flags().Bool("tty", false, "Allocate a TTY (needs a terminal on stdin)")
 	rootCmd.AddCommand(appCmd)
