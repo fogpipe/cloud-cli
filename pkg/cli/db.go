@@ -531,6 +531,9 @@ func backupDestRows(d *client.BackupDestination) [][]string {
 		rows = append(rows, []string{"WIF Provider", d.WIFProvider})
 		rows = append(rows, []string{"Service Account", d.ServiceAccount})
 	}
+	if d.Subject != "" {
+		rows = append(rows, []string{"Trust Subject", d.Subject})
+	}
 	if d.Endpoint != "" {
 		rows = append(rows, []string{"Endpoint", d.Endpoint})
 	}
