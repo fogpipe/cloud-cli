@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -57,6 +59,9 @@ type TokenExchangeResponse struct {
 // a CI provider's OIDC token — for a short-lived platform credential.
 // Unauthenticated: the subject token is the proof.
 func (c *Client) ExchangeToken(ctx context.Context, subjectToken, audience string) (*TokenExchangeResponse, error) {
+	if err := sendsSubjectTokenTo(c.BaseURL); err != nil {
+		return nil, err
+	}
 	body := TokenExchangeRequest{
 		GrantType:        grantTokenExchange,
 		SubjectToken:     subjectToken,
@@ -146,6 +151,9 @@ type IdentityTokenResponse struct {
 }
 
 func (c *Client) RequestIdentityToken(ctx context.Context, subjectToken, audience string) (*IdentityTokenResponse, error) {
+	if err := sendsSubjectTokenTo(c.BaseURL); err != nil {
+		return nil, err
+	}
 	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/auth/identity-token", IdentityTokenRequest{SubjectToken: subjectToken, Audience: audience})
 	if err != nil {
 		return nil, err
@@ -158,7 +166,32 @@ func (c *Client) RequestIdentityToken(ctx context.Context, subjectToken, audienc
 	return &resp, nil
 }
 
+var ErrSubjectTokenInClear = errors.New("refusing to send an identity token to an API that is not https")
+
+func sendsSubjectTokenTo(base string) error {
+	u, err := url.Parse(base)
+	if err != nil {
+		return fmt.Errorf("%w: %q is not a URL", ErrSubjectTokenInClear, base)
+	}
+	if u.Scheme == "https" {
+		return nil
+	}
+	if u.Scheme == "http" {
+		host := u.Hostname()
+		if host == "localhost" {
+			return nil
+		}
+		if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+			return nil
+		}
+	}
+	return fmt.Errorf("%w: %s", ErrSubjectTokenInClear, base)
+}
+
 func (p *PodIdentity) subjectToken() (string, error) {
+	if err := sendsSubjectTokenTo(p.exchange.BaseURL); err != nil {
+		return "", err
+	}
 	raw, err := os.ReadFile(p.path)
 	if err != nil {
 		return "", fmt.Errorf("reading the identity token %s: %w", p.path, err)

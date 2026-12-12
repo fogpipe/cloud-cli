@@ -3,6 +3,7 @@ package client
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -189,5 +190,26 @@ func TestAClientWithoutAPodIdentityCannotAskForAnIdentityToken(t *testing.T) {
 	_, err := New("https://api.example", "fp-key").IdentityToken(context.Background(), "https://api.anthropic.com")
 	if err != ErrNoPodIdentity {
 		t.Fatalf("err = %v, want ErrNoPodIdentity", err)
+	}
+}
+
+func TestASubjectTokenIsSentOnlyOverTLSOrToLoopback(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "token")
+	if err := os.WriteFile(path, []byte("pod-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, base := range []string{"http://api.example", "http://10.0.0.7:8080", "ftp://api.example"} {
+		p := NewPodIdentity(base, path)
+		if _, err := p.IdentityToken(context.Background(), "https://api.anthropic.com"); !errors.Is(err, ErrSubjectTokenInClear) {
+			t.Errorf("%s: identity token err = %v, want ErrSubjectTokenInClear", base, err)
+		}
+		if _, err := p.Token(context.Background()); !errors.Is(err, ErrSubjectTokenInClear) {
+			t.Errorf("%s: exchange err = %v, want ErrSubjectTokenInClear", base, err)
+		}
+	}
+	for _, base := range []string{"https://api.example", "http://127.0.0.1:8080", "http://localhost:8080", "http://[::1]:8080"} {
+		if err := sendsSubjectTokenTo(base); err != nil {
+			t.Errorf("%s: refused: %v", base, err)
+		}
 	}
 }
