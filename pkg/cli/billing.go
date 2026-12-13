@@ -637,23 +637,26 @@ writes one of them, by its number or id, exactly as it was issued.
 	},
 }
 
-// invoiceRows lists the invoices, and when any carries a credit
-// says per month what the usage cost, what the credit took off and what is
-// due, since under a credit the total alone reads as a run of zeros. With no
-// credited invoice the list stays a total. When any month was issued as an
+// invoiceRows lists the invoices, and when any carries a credit or a
+// write-off says per month what the usage cost, what each took off and what
+// is due, since under a credit the total alone reads as a run of zeros. With
+// no credited invoice the list stays a total. When any month was issued as an
 // invoice the list names each one's and how its payment stands, and the
 // amount is what is to be paid, VAT included.
 func invoiceRows(invoices []*client.Invoice) ([]string, [][]string) {
-	credited, issued := false, false
+	credited, writtenOff, issued := false, false, false
 	for _, inv := range invoices {
-		credited = credited || inv.Credit != ""
+		credited = credited || inv.Credit != "" || inv.WrittenOff != ""
+		writtenOff = writtenOff || inv.WrittenOff != ""
 		issued = issued || inv.Issued != ""
 	}
 	head := []string{"PERIOD", "STATUS"}
 	if issued {
 		head = append(head, "INVOICE")
 	}
-	if credited {
+	if writtenOff {
+		head = append(head, "USAGE", "CREDIT", "WRITTEN OFF", "DUE")
+	} else if credited {
 		head = append(head, "USAGE", "CREDIT", "DUE")
 	} else if issued {
 		head = append(head, "DUE")
@@ -671,17 +674,25 @@ func invoiceRows(invoices []*client.Invoice) ([]string, [][]string) {
 			row = append(row, invoiceName(inv))
 		}
 		if credited {
-			credit := inv.Credit
-			if credit == "" {
-				credit = "0.00"
+			orZero := func(v string) string {
+				if v == "" {
+					return "0.00"
+				}
+				return v
 			}
+			credit, off := orZero(inv.Credit), orZero(inv.WrittenOff)
 			usage := new(big.Rat)
 			if t, ok := new(big.Rat).SetString(inv.Total); ok {
-				if c, ok := new(big.Rat).SetString(credit); ok {
-					usage = t.Add(t, c)
+				c, ok1 := new(big.Rat).SetString(credit)
+				w, ok2 := new(big.Rat).SetString(off)
+				if ok1 && ok2 {
+					usage = t.Add(t, c.Add(c, w))
 				}
 			}
 			row = append(row, usage.FloatString(2)+" "+inv.Currency, "-"+formatAmount(credit)+" "+inv.Currency)
+			if writtenOff {
+				row = append(row, "-"+formatAmount(off)+" "+inv.Currency)
+			}
 		}
 		row = append(row, invoiceDue(inv)+" "+inv.Currency)
 		if issued {

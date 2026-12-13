@@ -84,6 +84,19 @@ func TestInvoiceRowsSayUsageCreditAndDueOnlyUnderACredit(t *testing.T) {
 		{"2026-10", "finalized", "142.10 EUR", "-100.00 EUR", "42.10 EUR", "inv-2"},
 		{"2026-09", "finalized", "12.40 EUR", "-0.00 EUR", "12.40 EUR", "inv-1"},
 	}, rows)
+
+	// What was used past a pool and not owed is its own column, never
+	// counted as credit.
+	written := []*client.Invoice{
+		{ID: "inv-3", PeriodStart: october, Status: "finalized", Currency: "EUR", Total: "0.00", Credit: "0.01", WrittenOff: "11.99"},
+		{ID: "inv-1", PeriodStart: september, Status: "finalized", Currency: "EUR", Total: "12.40"},
+	}
+	headers, rows = invoiceRows(written)
+	assert.Equal(t, []string{"PERIOD", "STATUS", "USAGE", "CREDIT", "WRITTEN OFF", "DUE", "ID"}, headers)
+	assert.Equal(t, [][]string{
+		{"2026-10", "finalized", "12.00 EUR", "-0.01 EUR", "-11.99 EUR", "0.00 EUR", "inv-3"},
+		{"2026-09", "finalized", "12.40 EUR", "-0.00 EUR", "-0.00 EUR", "12.40 EUR", "inv-1"},
+	}, rows)
 }
 
 // `fpcloud billing credit` reads the org's credit route, and a month the

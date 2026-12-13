@@ -781,9 +781,6 @@ type Invoice struct {
 	VATSEK      string `json:"vat_sek,omitempty"`
 	SEKRate     string `json:"sek_rate,omitempty"`
 	SEKRateDate string `json:"sek_rate_date,omitempty"`
-	// Credit is what the credit line took off this invoice, as a
-	// positive amount; absent on an invoice with no credit line. Usage at
-	// the organization's rates is Total plus Credit.
 	// DueBy is how an issued invoice is paid: "card", charged to the card on
 	// file on ChargeOn, or "pay_now", paid on the invoice's page by then.
 	// Until the invoice is found unpaid it follows the card on file: a card
@@ -806,10 +803,15 @@ type Invoice struct {
 	SuspendsOn    *time.Time `json:"suspends_on,omitempty"`
 	// InFlight is the payment of this invoice that is in flight while
 	// PaymentStatus is "processing": its own read says how it stands.
-	InFlight    *InvoicePaymentInFlight `json:"payment_in_flight,omitempty"`
-	Credit      string                  `json:"credit,omitempty"`
-	FinalizedAt *time.Time              `json:"finalized_at,omitempty"`
-	CreatedAt   time.Time               `json:"created_at"`
+	InFlight *InvoicePaymentInFlight `json:"payment_in_flight,omitempty"`
+	// Credit is what the credit line took off this invoice, as a positive
+	// amount; absent on an invoice with no credit line. WrittenOff is what
+	// was used past a credit pool and is not owed, the same way. Usage at
+	// the organization's rates is Total plus Credit plus WrittenOff.
+	Credit      string     `json:"credit,omitempty"`
+	WrittenOff  string     `json:"written_off,omitempty"`
+	FinalizedAt *time.Time `json:"finalized_at,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
 	// CreditNotesTotal is what the issued invoice's credit notes took off,
 	// VAT included, and Owed what it asks for now: Due less that. A payment
 	// of it is for Owed. PaymentStatus is "credited" for one credited in
