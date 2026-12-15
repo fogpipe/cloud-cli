@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -398,7 +399,8 @@ const (
 
 // cacheControlFlagHelp is shared by every command that uploads objects.
 const cacheControlFlagHelp = "Cache-Control for matching objects, \"<glob>=<value>\" " +
-	"(e.g. \"*.html=no-cache\"); repeatable, first match wins"
+	"(e.g. \"*.html=no-cache\"), the glob matched against the path relative to the source, " +
+	"as --include/--exclude are; repeatable, first match wins, a rule matching no file is warned about"
 
 // cacheRule is one --cache-control glob=value override.
 type cacheRule struct {
@@ -469,17 +471,30 @@ type putOpts struct {
 
 // cacheControlFor resolves an object's Cache-Control: an explicit override wins,
 // then the web defaults when enabled, otherwise nothing is set (a plain
-// `storage cp` of a data object should not acquire a web cache policy).
-func (o putOpts) cacheControlFor(key string) string {
+// `storage cp` of a data object should not acquire a web cache policy). name is
+// the path the --include/--exclude filters match, relative to the transfer
+// root, never the destination key: that carries the destination prefix, and a
+// website's internal v<N>/ with it.
+func (o putOpts) cacheControlFor(name string) string {
 	for _, r := range o.cacheRules {
-		if r.glob.match(key) {
+		if r.glob.match(name) {
 			return r.value
 		}
 	}
 	if o.webCache {
-		return webCacheControlFor(key)
+		return webCacheControlFor(name)
 	}
 	return ""
+}
+
+// warnUnmatchedCacheRules names every --cache-control rule that matched none of
+// the transfer's paths, so a mistyped glob is not silently the default policy.
+func warnUnmatchedCacheRules(rules []cacheRule, names []string) {
+	for _, r := range rules {
+		if !slices.ContainsFunc(names, r.glob.match) {
+			fmt.Fprintf(os.Stderr, "warning: --cache-control %q matched no file\n", r.glob.pattern+"="+r.value)
+		}
+	}
 }
 
 // parseCacheControlFlags reads repeated --cache-control "glob=value" pairs.
@@ -646,7 +661,7 @@ func putInput(bucket, key string, body io.Reader, ct, cc string) *s3.PutObjectIn
 // ctOverride forces the uploaded object's Content-Type; when empty it is
 // inferred from the destination key extension (and, for remote->remote, from
 // the source object's own type first) so static sites serve the right MIME.
-func copyOne(ctx context.Context, srcR *remote, srcLocal string, dstR *remote, dstLocal string, opts putOpts) error {
+func copyOne(ctx context.Context, srcR *remote, srcLocal string, dstR *remote, dstLocal, name string, opts putOpts) error {
 	switch {
 	case srcR != nil && dstR != nil: // remote -> remote (stream through)
 		out, err := srcR.cli.GetObject(ctx, &s3.GetObjectInput{Bucket: &srcR.bucket, Key: &srcLocal})
@@ -661,7 +676,7 @@ func copyOne(ctx context.Context, srcR *remote, srcLocal string, dstR *remote, d
 		if ct == "" {
 			ct = contentTypeFor(dstLocal)
 		}
-		_, err = manager.NewUploader(dstR.cli).Upload(ctx, putInput(dstR.bucket, dstLocal, out.Body, ct, opts.cacheControlFor(dstLocal)))
+		_, err = manager.NewUploader(dstR.cli).Upload(ctx, putInput(dstR.bucket, dstLocal, out.Body, ct, opts.cacheControlFor(name)))
 		return err
 	case srcLocal != "" && dstR != nil: // local -> remote (upload)
 		ct := opts.contentType
@@ -672,7 +687,7 @@ func copyOne(ctx context.Context, srcR *remote, srcLocal string, dstR *remote, d
 			// os.Stdin is an *os.File (io.Seeker), so the uploader tries to Seek it
 			// to size the body — which fails with "illegal seek" on a pipe. Hide the
 			// Seeker behind a plain io.Reader so the uploader streams stdin in parts.
-			_, err := manager.NewUploader(dstR.cli).Upload(ctx, putInput(dstR.bucket, dstLocal, struct{ io.Reader }{os.Stdin}, ct, opts.cacheControlFor(dstLocal)))
+			_, err := manager.NewUploader(dstR.cli).Upload(ctx, putInput(dstR.bucket, dstLocal, struct{ io.Reader }{os.Stdin}, ct, opts.cacheControlFor(name)))
 			return err
 		}
 		f, err := os.Open(srcLocal)
@@ -680,7 +695,7 @@ func copyOne(ctx context.Context, srcR *remote, srcLocal string, dstR *remote, d
 			return err
 		}
 		defer f.Close()
-		_, err = manager.NewUploader(dstR.cli).Upload(ctx, putInput(dstR.bucket, dstLocal, f, ct, opts.cacheControlFor(dstLocal)))
+		_, err = manager.NewUploader(dstR.cli).Upload(ctx, putInput(dstR.bucket, dstLocal, f, ct, opts.cacheControlFor(name)))
 		return err
 	case srcR != nil && dstLocal != "": // remote -> local (download)
 		out, err := srcR.cli.GetObject(ctx, &s3.GetObjectInput{Bucket: &srcR.bucket, Key: &srcLocal})
@@ -804,6 +819,7 @@ func runCopy(cmd *cobra.Command, args []string, remove bool) error {
 			if !includedByFilters(rules, path.Base(sName)) {
 				return nil
 			}
+			warnUnmatchedCacheRules(opts.cacheRules, []string{path.Base(sName)})
 			dKeyOrPath := dstKey
 			dLocal := dstArg
 			if dstRemote {
@@ -815,7 +831,7 @@ func runCopy(cmd *cobra.Command, args []string, remove bool) error {
 				logTransfer(verb, srcArg, dstArg, dryrun)
 				return nil
 			}
-			if err := copyOne(ctx, srcR, mux(srcRemote, sKey, srcArg), dstR, mux(dstRemote, dKeyOrPath, dLocal), opts); err != nil {
+			if err := copyOne(ctx, srcR, mux(srcRemote, sKey, srcArg), dstR, mux(dstRemote, dKeyOrPath, dLocal), path.Base(sName), opts); err != nil {
 				return err
 			}
 			logTransfer(verb, srcArg, dstArg, dryrun)
@@ -854,6 +870,8 @@ func removeSource(ctx context.Context, srcR *remote, srcRemote bool, key, local 
 
 // uploadLocalTree walks a local dir and uploads every file under a dest prefix.
 func uploadLocalTree(ctx context.Context, srcDir string, dstR *remote, dstPrefix string, rules []filterRule, dryrun, remove bool, verb string, opts putOpts) error {
+	names := []string{}
+	defer func() { warnUnmatchedCacheRules(opts.cacheRules, names) }()
 	return filepath.Walk(srcDir, func(p string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
@@ -869,12 +887,13 @@ func uploadLocalTree(ctx context.Context, srcDir string, dstR *remote, dstPrefix
 		if !includedByFilters(rules, rel) {
 			return nil
 		}
+		names = append(names, rel)
 		key := joinKey(dstPrefix, rel)
 		if dryrun {
 			logTransfer(verb, p, dstR.url(key), dryrun)
 			return nil
 		}
-		if err := copyOne(ctx, nil, p, dstR, key, opts); err != nil {
+		if err := copyOne(ctx, nil, p, dstR, key, rel, opts); err != nil {
 			return err
 		}
 		logTransfer(verb, p, dstR.url(key), dryrun)
@@ -888,6 +907,8 @@ func uploadLocalTree(ctx context.Context, srcDir string, dstR *remote, dstPrefix
 // copyRemoteTreeThenMaybeDelete lists a remote prefix and copies each object to
 // a local dir or another remote prefix, deleting sources for mv.
 func copyRemoteTreeThenMaybeDelete(ctx context.Context, srcR *remote, srcPrefix string, dstR *remote, dstPrefix, dstLocal string, dstRemote bool, rules []filterRule, dryrun, remove bool, verb string, opts putOpts) error {
+	names := []string{}
+	defer func() { warnUnmatchedCacheRules(opts.cacheRules, names) }()
 	return listObjects(ctx, srcR.cli, srcR.bucket, srcPrefix, "", func(o s3types.Object) error {
 		key := aws.ToString(o.Key)
 		rel := strings.TrimPrefix(key, srcPrefix)
@@ -898,6 +919,7 @@ func copyRemoteTreeThenMaybeDelete(ctx context.Context, srcR *remote, srcPrefix 
 		if !includedByFilters(rules, rel) {
 			return nil
 		}
+		names = append(names, rel)
 		var dstDesc string
 		if dstRemote {
 			dstKey := joinKey(dstPrefix, rel)
@@ -906,7 +928,7 @@ func copyRemoteTreeThenMaybeDelete(ctx context.Context, srcR *remote, srcPrefix 
 				logTransfer(verb, srcR.url(key), dstDesc, dryrun)
 				return nil
 			}
-			if err := copyOne(ctx, srcR, key, dstR, dstKey, opts); err != nil {
+			if err := copyOne(ctx, srcR, key, dstR, dstKey, rel, opts); err != nil {
 				return err
 			}
 			logTransfer(verb, srcR.url(key), dstDesc, dryrun)
@@ -919,7 +941,7 @@ func copyRemoteTreeThenMaybeDelete(ctx context.Context, srcR *remote, srcPrefix 
 				logTransfer(verb, srcR.url(key), outPath, dryrun)
 				return nil
 			}
-			if err := copyOne(ctx, srcR, key, nil, outPath, putOpts{}); err != nil {
+			if err := copyOne(ctx, srcR, key, nil, outPath, rel, putOpts{}); err != nil {
 				return err
 			}
 			logTransfer(verb, srcR.url(key), outPath, dryrun)
@@ -1157,13 +1179,13 @@ func runSync(srcArg, dstArg string, opts syncOptions) error {
 
 		rels := make([]string, 0, len(srcList))
 		for rel := range srcList {
-			rels = append(rels, rel)
+			if includedByFilters(rules, rel) {
+				rels = append(rels, rel)
+			}
 		}
 		sort.Strings(rels)
+		warnUnmatchedCacheRules(opts.put.cacheRules, rels)
 		for _, rel := range rels {
-			if !includedByFilters(rules, rel) {
-				continue
-			}
 			s := srcList[rel]
 			d, ok := dstList[rel]
 			need := !ok || s.size != d.size
@@ -1266,7 +1288,7 @@ func syncCopyOne(ctx context.Context, srcR *remote, srcRemote bool, srcArg, srcP
 		logTransfer("copy", srcDesc, dstDesc, dryrun)
 		return nil
 	}
-	if err := copyOne(ctx, srcR, srcKeyOrPath, dstR, dstKeyOrPath, put); err != nil {
+	if err := copyOne(ctx, srcR, srcKeyOrPath, dstR, dstKeyOrPath, rel, put); err != nil {
 		return err
 	}
 	logTransfer("copy", srcDesc, dstDesc, dryrun)
