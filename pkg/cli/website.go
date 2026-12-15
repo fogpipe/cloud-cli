@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"sort"
@@ -150,8 +151,11 @@ var websiteDeployCmd = &cobra.Command{
 	Short: "Deploy a directory to a website (creates the website on first use)",
 	Long: "Sync a local directory to a website and serve it publicly. Creates the\n" +
 		"website (bucket + web serving) if it doesn't exist yet.\n\n" +
-		"The site mirrors the directory: files that no longer exist locally are\n" +
-		"pruned from the site (opt out with --keep-extra).",
+		"Each deploy publishes a new version. It holds the directory, plus every\n" +
+		"file of the live version that --include/--exclude held out of the upload,\n" +
+		"plus, with --keep-extra, every live file no longer present locally. Every\n" +
+		"other live file is absent from the new version, and is printed as a drop,\n" +
+		"in --dryrun too.",
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		index, errorDoc, _ := websiteFlags(cmd)
@@ -181,11 +185,28 @@ var websiteDeployCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		local, err := listMeta(context.Background(), nil, false, args[1], "", true)
+		if err != nil {
+			return err
+		}
+		live, err := listLiveWebsite(context.Background(), c, b)
+		if err != nil {
+			return err
+		}
+		carry, drop := planWebsiteCarry(live, local, rules, keepExtra)
 		if err := runSync(args[1], fmt.Sprintf("fps://%s/v%d/", b.Name, next), syncOptions{
-			del: !keepExtra, dryrun: dryrun, rules: rules,
+			dryrun: dryrun, rules: rules,
 			put: putOpts{webCache: true, cacheRules: cacheRules},
 		}); err != nil {
 			return err
+		}
+		if err := carryWebsiteFiles(context.Background(), c, b, next, carry, dryrun); err != nil {
+			return err
+		}
+		for _, rel := range drop {
+			if verbose() {
+				fmt.Printf("%sdrop: fps://%s/%s (live in v%d, absent from v%d)\n", dryPrefix(dryrun), b.Name, rel, b.WebsiteVersion, next)
+			}
 		}
 		if dryrun {
 			return nil
@@ -210,6 +231,87 @@ var websiteDeployCmd = &cobra.Command{
 		))
 		return nil
 	},
+}
+
+// listLiveWebsite lists the files of the version the website serves now, keyed
+// by their path within the site; empty when nothing has been published yet.
+func listLiveWebsite(ctx context.Context, c *client.Client, b *client.Bucket) (map[string]fileMeta, error) {
+	if b.WebsiteVersion < 1 {
+		return map[string]fileMeta{}, nil
+	}
+	out := map[string]fileMeta{}
+	err := retryOnAuth(func(refresh bool) error {
+		cli, bkt, err := bucketS3Client(ctx, c, b.Name, refresh)
+		if err != nil {
+			return err
+		}
+		out, err = listMeta(ctx, &remote{cli: cli, bucket: bkt, name: b.Name}, true, "", fmt.Sprintf("v%d/", b.WebsiteVersion), false)
+		return err
+	})
+	return out, err
+}
+
+// planWebsiteCarry decides what of the live version a deploy keeps. A deploy
+// writes into a fresh version prefix, so nothing reaches it unless it is
+// uploaded or carried: a live file held out of the upload by a filter is
+// carried, as a filtered `storage sync` leaves it in place, and with keepExtra
+// so is a live file no longer present locally. Every other live file not
+// uploaded is dropped from the new version.
+func planWebsiteCarry(live, local map[string]fileMeta, rules []filterRule, keepExtra bool) ([]string, []string) {
+	carry, drop := []string{}, []string{}
+	for rel := range live {
+		_, present := local[rel]
+		included := includedByFilters(rules, rel)
+		switch {
+		case !included:
+			carry = append(carry, rel)
+		case present:
+		case keepExtra:
+			carry = append(carry, rel)
+		default:
+			drop = append(drop, rel)
+		}
+	}
+	sort.Strings(carry)
+	sort.Strings(drop)
+	return carry, drop
+}
+
+// carryWebsiteFiles copies each carried file from the live version into the
+// new one within the bucket, keeping the object's own Content-Type and
+// Cache-Control: it was published with them, and this deploy did not upload it.
+func carryWebsiteFiles(ctx context.Context, c *client.Client, b *client.Bucket, next int, rels []string, dryrun bool) error {
+	if len(rels) == 0 {
+		return nil
+	}
+	return retryOnAuth(func(refresh bool) error {
+		cli, bkt, err := bucketS3Client(ctx, c, b.Name, refresh)
+		if err != nil {
+			return err
+		}
+		dst := &remote{cli: cli, bucket: bkt, name: b.Name}
+		for _, rel := range rels {
+			from := joinKey(fmt.Sprintf("v%d", b.WebsiteVersion), rel)
+			to := joinKey(fmt.Sprintf("v%d", next), rel)
+			if !dryrun {
+				if err := copyWithinBucket(ctx, cli, bkt, from, to); err != nil {
+					return fmt.Errorf("carry %s from v%d: %w", rel, b.WebsiteVersion, err)
+				}
+			}
+			logTransfer("carry", dst.url(from), dst.url(to), dryrun)
+		}
+		return nil
+	})
+}
+
+func copyWithinBucket(ctx context.Context, cli *s3.Client, bucket, from, to string) error {
+	_, err := cli.CopyObject(ctx, &s3.CopyObjectInput{
+		Bucket:            &bucket,
+		Key:               &to,
+		CopySource:        aws.String((&url.URL{Path: bucket + "/" + from}).EscapedPath()),
+		MetadataDirective: s3types.MetadataDirectiveCopy,
+	})
+	return err
 }
 
 // defaultWebsiteVersionsKept is how many recent website versions retention keeps
@@ -862,7 +964,7 @@ func init() {
 	firewallAttachFlags(websiteUpdateCmd, "website")
 	websiteCreateCmd.Flags().String("firewall", "", "Attach this firewall as the website is created, so it is never served without it")
 
-	websiteDeployCmd.Flags().Bool("keep-extra", false, "Keep site files that no longer exist locally (default prunes)")
+	websiteDeployCmd.Flags().Bool("keep-extra", false, "Carry live files that no longer exist locally into the new version (default drops them)")
 	websiteDeployCmd.Flags().Bool("dryrun", false, "Print what would change without transferring")
 	websiteDeployCmd.Flags().Int("keep", defaultWebsiteVersionsKept, "Number of recent versions to retain for rollback (older ones are pruned after deploy)")
 	websiteDeployCmd.Flags().StringArray("cache-control", nil, cacheControlFlagHelp+
