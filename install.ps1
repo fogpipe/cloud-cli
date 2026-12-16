@@ -29,7 +29,9 @@ try {
   Write-Host "Downloading fpcloud $version (windows/$arch)..."
   $bin = Join-Path $tmp 'fpcloud.exe'
   Invoke-WebRequest "$base/$asset" -OutFile $bin -UseBasicParsing
-  $expected = ((Invoke-WebRequest "$base/$asset.sha256" -UseBasicParsing).Content -split '\s+')[0]
+  $sum = Join-Path $tmp 'fpcloud.sha256'
+  Invoke-WebRequest "$base/$asset.sha256" -OutFile $sum -UseBasicParsing
+  $expected = ((Get-Content -Raw $sum) -split '\s+')[0]
   $actual = (Get-FileHash $bin -Algorithm SHA256).Hash
   if ($actual -ne $expected.ToUpper()) { throw "checksum verification failed" }
   Write-Host 'Checksum verified.'
