@@ -46,21 +46,8 @@ jobs:
       - name: third-party licenses are attributed
         run: deno run --allow-read --allow-run --allow-env scripts/third-party-licenses.ts --check
 
-  install-windows:
-    runs-on: windows-latest
-    strategy:
-      matrix:
-        shell: [powershell, pwsh]
-    defaults:
-      run:
-        shell: ${{ matrix.shell }}
-    steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-      - name: install.ps1 installs the latest release
-        run: |
-          $env:FPCLOUD_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'fpcloud'
-          ./install.ps1
-          & (Join-Path $env:FPCLOUD_INSTALL_DIR 'fpcloud.exe') --version
+  install:
+    uses: ./.github/workflows/install.yml
 
   # package.nix states a vendorHash over the module set in go.sum, and nothing
   # above reads it: the Go steps resolve go.sum themselves, and the release

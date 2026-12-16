@@ -1,0 +1,51 @@
+name: install
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  unix:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: install.sh installs the release
+        env:
+          FPCLOUD_VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          export FPCLOUD_INSTALL_DIR="$RUNNER_TEMP/fpcloud"
+          [ -n "$FPCLOUD_VERSION" ] || unset FPCLOUD_VERSION
+          sh ./install.sh
+          out=$("$FPCLOUD_INSTALL_DIR/fpcloud" --version)
+          echo "$out"
+          case "$out" in *"version ${FPCLOUD_VERSION:-}"*) ;; *) echo "::error::installed binary is not ${FPCLOUD_VERSION}"; exit 1 ;; esac
+
+  windows:
+    strategy:
+      matrix:
+        shell: [powershell, pwsh]
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: install.ps1 installs the release
+        env:
+          FPCLOUD_VERSION: ${{ inputs.version }}
+        run: |
+          $env:FPCLOUD_INSTALL_DIR = Join-Path $env:RUNNER_TEMP 'fpcloud'
+          ./install.ps1
+          $out = & (Join-Path $env:FPCLOUD_INSTALL_DIR 'fpcloud.exe') --version | Out-String
+          Write-Host $out
+          if (-not $out.Contains("version $env:FPCLOUD_VERSION")) { throw "installed binary is not $env:FPCLOUD_VERSION" }

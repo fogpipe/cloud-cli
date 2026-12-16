@@ -152,6 +152,12 @@ jobs:
           # a release stale in silence (#859), so it fails the job instead.
           git push origin HEAD:main
 
+  install:
+    needs: [release]
+    uses: ./.github/workflows/install.yml
+    with:
+      version: ${{ github.ref_name }}
+
   # Post the release notes to Slack on every successful release.
   notify-slack:
     name: Notify Slack
@@ -207,7 +213,7 @@ jobs:
     name: Notify Release Failure
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [release]
+    needs: [release, install]
     if: failure()
     env:
       SLACK_WEBHOOK: ${{ secrets.SLACK_RELEASE_WEBHOOK }}
