@@ -6,24 +6,11 @@
 # Env overrides:
 #   FPCLOUD_VERSION      version to install (default: latest release), e.g. v0.57.0
 #   FPCLOUD_INSTALL_DIR  install directory (default: /usr/local/bin, else ~/.local/bin)
-#   GITHUB_TOKEN         token for downloading while the repo is private
 set -eu
 
 REPO="fogpipe/cloud-cli"
 
 err() { printf 'error: %s\n' "$1" >&2; exit 1; }
-
-# curl with optional auth (needed only while the repo/release assets are private).
-fetch() {
-  # $1 = url, $2 = output file ("-" for stdout)
-  if [ -n "${GITHUB_TOKEN:-}" ]; then
-    set -- "$1" "$2" -H "Authorization: Bearer $GITHUB_TOKEN"
-    url=$1; out=$2; shift 2
-    if [ "$out" = "-" ]; then curl -fsSL "$@" "$url"; else curl -fsSL "$@" -o "$out" "$url"; fi
-  else
-    if [ "$2" = "-" ]; then curl -fsSL "$1"; else curl -fsSL -o "$2" "$1"; fi
-  fi
-}
 
 # --- detect platform ---
 os=$(uname -s)
@@ -42,11 +29,11 @@ esac
 asset="fpcloud-${os}-${arch}"
 
 # --- resolve version ---
-version="${FPCLOUD_VERSION:-latest}"
-if [ "$version" = "latest" ]; then
-  version=$(fetch "https://api.github.com/repos/${REPO}/releases/latest" - \
-    | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)
-  [ -n "$version" ] || err "could not resolve the latest release (private repo? set GITHUB_TOKEN)"
+version="${FPCLOUD_VERSION:-}"
+if [ -z "$version" ]; then
+  version=$(curl -fsS -o /dev/null -w '%{redirect_url}' "https://github.com/${REPO}/releases/latest")
+  version=${version##*/}
+  [ -n "$version" ] || err "could not resolve the latest release"
 fi
 base="https://github.com/${REPO}/releases/download/${version}"
 
@@ -54,8 +41,8 @@ base="https://github.com/${REPO}/releases/download/${version}"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 printf 'Downloading fpcloud %s (%s/%s)...\n' "$version" "$os" "$arch"
-fetch "${base}/${asset}" "${tmp}/${asset}" || err "download failed for ${asset} at ${version}"
-fetch "${base}/${asset}.sha256" "${tmp}/${asset}.sha256" || err "could not fetch the checksum for ${asset} at ${version}; refusing to install unverified"
+curl -fsSL -o "${tmp}/${asset}" "${base}/${asset}" || err "download failed for ${asset} at ${version}"
+curl -fsSL -o "${tmp}/${asset}.sha256" "${base}/${asset}.sha256" || err "could not fetch the checksum for ${asset} at ${version}; refusing to install unverified"
 ( cd "$tmp" && if command -v sha256sum >/dev/null 2>&1; then sha256sum -c "${asset}.sha256"; \
   else shasum -a 256 -c "${asset}.sha256"; fi ) >/dev/null || err "checksum verification failed"
 printf 'Checksum verified.\n'

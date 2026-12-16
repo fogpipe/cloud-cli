@@ -19,7 +19,12 @@ $asset = "fpcloud-windows-$arch"
 
 $version = $env:FPCLOUD_VERSION
 if (-not $version) {
-  $version = (Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest").tag_name
+  $req = [Net.WebRequest]::Create("https://github.com/$repo/releases/latest")
+  $req.AllowAutoRedirect = $false
+  $res = $req.GetResponse()
+  $version = ($res.Headers['Location'] -split '/')[-1]
+  $res.Close()
+  if (-not $version) { throw 'could not resolve the latest release' }
 }
 $base = "https://github.com/$repo/releases/download/$version"
 
