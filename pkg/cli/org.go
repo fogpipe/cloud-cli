@@ -63,12 +63,17 @@ read and export.`,
 	},
 }
 
-// orgStatus says whether the org runs, and since when it has been suspended.
+// orgStatus says whether the org runs, since when it has been suspended, and
+// the day it is deleted after when it has been told of one.
 func orgStatus(o *client.Organization) string {
-	if o.SuspendedAt == nil {
-		return "active"
+	status := "active"
+	if o.SuspendedAt != nil {
+		status = "suspended since " + o.SuspendedAt.UTC().Format("2006-01-02")
 	}
-	return "suspended since " + o.SuspendedAt.UTC().Format("2006-01-02")
+	if o.DeletesAfter != nil {
+		status += ", deleted after " + o.DeletesAfter.UTC().Format("2006-01-02")
+	}
+	return status
 }
 
 // orgRoles is what the caller holds in an org: its org role and billing role

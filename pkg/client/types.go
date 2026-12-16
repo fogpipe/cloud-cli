@@ -1986,6 +1986,11 @@ type Organization struct {
 	SuspendedAt     *time.Time `json:"suspended_at,omitempty"`
 	SuspendedReason string     `json:"suspended_reason,omitempty"`
 
+	// DeletesAfter is the day after which the organization is deleted with
+	// its data, once it has been told so: the day its notice named. Absent
+	// for an organization no deletion has been announced to.
+	DeletesAfter *time.Time `json:"deletes_after,omitempty"`
+
 	// Role and BillingRole are the caller's own roles in the org: its org role
 	// (owner, editor, viewer) and its billing role (billing.viewer,
 	// billing.admin). Either is absent when the caller holds none, so an org
