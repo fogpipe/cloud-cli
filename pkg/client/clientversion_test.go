@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -63,4 +64,36 @@ func TestClientTooOldIsMatchable(t *testing.T) {
 	assert.True(t, errors.Is(err, ErrClientTooOld))
 	assert.False(t, errors.Is(err, ErrNotFound))
 	assert.Contains(t, err.Error(), "minimum v0.124.0")
+}
+
+func TestClientNamesItsProduct(t *testing.T) {
+	cases := []struct {
+		name, product, version, ci, want string
+	}{
+		{"sdk default", "", "v0.312.0", "", "fpcloud-go/v0.312.0 (" + runtime.GOOS + "/" + runtime.GOARCH + "; interactive)"},
+		{"cli under ci", "fpcloud", "v0.312.0", "true", "fpcloud/v0.312.0 (" + runtime.GOOS + "/" + runtime.GOARCH + "; ci)"},
+		{"product with its own version", "terraform-provider-fpcloud/v0.40.0", "v0.312.0", "", "terraform-provider-fpcloud/v0.40.0 (" + runtime.GOOS + "/" + runtime.GOARCH + "; interactive)"},
+		{"no version", "fpcloud", "", "", "fpcloud (" + runtime.GOOS + "/" + runtime.GOARCH + "; interactive)"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("CI", tc.ci)
+			var stated string
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				stated = r.Header.Get("User-Agent")
+				json.NewEncoder(w).Encode(Project{ID: "proj-1"})
+			}))
+			defer server.Close()
+
+			c := New(server.URL, "test-key")
+			if tc.product != "" {
+				c.Product = tc.product
+			}
+			c.Version = tc.version
+			_, err := c.GetProject(context.Background(), "proj-1")
+
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, stated)
+		})
+	}
 }

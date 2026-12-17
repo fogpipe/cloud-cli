@@ -235,5 +235,6 @@ func envAPIKey() string {
 func newClient(apiURL, cred string) *client.Client {
 	c := client.New(apiURL, cred)
 	c.Version = version
+	c.Product = "fpcloud"
 	return c
 }

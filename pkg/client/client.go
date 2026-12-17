@@ -10,6 +10,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"runtime"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -39,6 +41,12 @@ type Client struct {
 	// The CLI ships as this module's own main package, where build info carries
 	// no tag, and sets its ldflags-injected version instead.
 	Version string
+	// Product names the surface making the request, as the first token of its
+	// User-Agent: `fpcloud/v0.312.0` for the CLI,
+	// `terraform-provider-fpcloud/v0.312.0` for the provider. A product with no
+	// version of its own is stated at Version; the default, `fpcloud-go`, is
+	// anything else built on this module.
+	Product string
 }
 
 // Bounds on getting to a first byte. Each one names a phase that can be waited
@@ -76,7 +84,31 @@ func New(baseURL, apiKey string) *Client {
 			Transport: transport,
 		},
 		Version: moduleVersion(),
+		Product: "fpcloud-go",
 	}
+}
+
+// identify states who is asking on a request's headers: the client-library
+// version a deployment judges (ClientVersionHeader), and the User-Agent the API
+// counts its callers by, the product with the platform it runs on and whether
+// it runs under CI.
+func (c *Client) identify(header http.Header) {
+	if c.Version != "" {
+		header.Set(ClientVersionHeader, c.Version)
+	}
+	header.Set("User-Agent", c.userAgent())
+}
+
+func (c *Client) userAgent() string {
+	product := c.Product
+	if !strings.Contains(product, "/") && c.Version != "" {
+		product += "/" + c.Version
+	}
+	mode := "interactive"
+	if os.Getenv("CI") != "" {
+		mode = "ci"
+	}
+	return product + " (" + runtime.GOOS + "/" + runtime.GOARCH + "; " + mode + ")"
 }
 
 // modulePath is this module — the import path the version is read back out of.
@@ -130,9 +162,7 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body any) 
 		}
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	if c.Version != "" {
-		req.Header.Set(ClientVersionHeader, c.Version)
-	}
+	c.identify(req.Header)
 
 	return req, nil
 }
@@ -2292,9 +2322,7 @@ func (c *Client) dialTunnel(ctx context.Context, databaseID string, replica bool
 	if c.APIKey != "" {
 		header.Set("Authorization", "Bearer "+c.APIKey)
 	}
-	if c.Version != "" {
-		header.Set(ClientVersionHeader, c.Version)
-	}
+	c.identify(header)
 	ws, resp, err := websocket.DefaultDialer.DialContext(ctx, wsURL, header)
 	if err != nil {
 		if resp != nil {
@@ -2328,9 +2356,7 @@ func (c *Client) DialAppExec(ctx context.Context, appID string, command []string
 	if c.APIKey != "" {
 		header.Set("Authorization", "Bearer "+c.APIKey)
 	}
-	if c.Version != "" {
-		header.Set(ClientVersionHeader, c.Version)
-	}
+	c.identify(header)
 	ws, resp, err := websocket.DefaultDialer.DialContext(ctx, wsURL, header)
 	if err != nil {
 		if resp != nil {
