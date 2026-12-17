@@ -160,8 +160,8 @@ func currentCredential() (credential, signIn string) {
 	credential = "browser login"
 	if sec, err := getClient().AuthSecurity(context.Background()); err == nil {
 		signIn = sec.MFA
-		if len(sec.Methods) > 0 {
-			signIn += " (" + strings.Join(sec.Methods, ", ") + ")"
+		if kinds := methodKinds(sec.Methods); len(kinds) > 0 {
+			signIn += " (" + strings.Join(kinds, ", ") + ")"
 		}
 	}
 	return credential, signIn

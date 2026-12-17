@@ -137,12 +137,18 @@ func oauthConfig(idp *identityProvider, redirectURL string) *oauth2.Config {
 // account's session without asking, or asks for that account and no other. The
 // account is then in the command that produced the credential, which is what
 // makes skipping the picker safe.
-func authOptions(idp *identityProvider, account string) []oauth2.AuthCodeOption {
+//
+// fresh asks the issuer for a new sign-in even when it holds a live session,
+// for a change the platform takes only from someone who just signed in.
+func authOptions(idp *identityProvider, account string, fresh bool) []oauth2.AuthCodeOption {
 	var opts []oauth2.AuthCodeOption
 	prompt := "select_account"
 	if account != "" {
 		opts = append(opts, oauth2.SetAuthURLParam("login_hint", account))
 		prompt = ""
+	}
+	if fresh {
+		prompt = "login"
 	}
 	if !idp.OfflineAccess {
 		opts = append(opts, oauth2.AccessTypeOffline)
@@ -219,7 +225,7 @@ var loginCmd = &cobra.Command{
 		}
 		account, _ := cmd.Flags().GetString("account")
 		ctx := context.Background()
-		if err := runLogin(ctx, os.Stdout, port, account); err != nil {
+		if err := runLogin(ctx, os.Stdout, port, account, false); err != nil {
 			return err
 		}
 		seedContext(ctx)
@@ -323,7 +329,7 @@ var logoutCmd = &cobra.Command{
 	},
 }
 
-func runLogin(ctx context.Context, out io.Writer, port int, account string) error {
+func runLogin(ctx context.Context, out io.Writer, port int, account string, fresh bool) error {
 	ln, redirectURL, err := listenLoopback(port)
 	if err != nil {
 		return err
@@ -361,7 +367,7 @@ func runLogin(ctx context.Context, out io.Writer, port int, account string) erro
 	go srv.Serve(ln)
 	defer srv.Close()
 
-	authURL := conf.AuthCodeURL(state, append(authOptions(idp, account), oauth2.S256ChallengeOption(verifier))...)
+	authURL := conf.AuthCodeURL(state, append(authOptions(idp, account, fresh), oauth2.S256ChallengeOption(verifier))...)
 	fmt.Fprintln(out, "Opening your browser to sign in…")
 	fmt.Fprintln(out, mutedStyle.Render("  If it doesn't open, visit:\n  "+authURL))
 	_ = openBrowser(authURL)
@@ -510,7 +516,7 @@ func signInAgain(horizon time.Duration, dead *deadSessionError) (string, error) 
 		return token, err
 	}
 	fmt.Fprintf(os.Stderr, "%s — signing in again.\n", dead.reason)
-	if err := runLogin(context.Background(), os.Stderr, 0, dead.email); err != nil {
+	if err := runLogin(context.Background(), os.Stderr, 0, dead.email, false); err != nil {
 		return "", fmt.Errorf("sign in again: %w", err)
 	}
 	return refreshedIDToken(horizon)

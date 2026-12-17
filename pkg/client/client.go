@@ -334,9 +334,8 @@ func (c *Client) AuthConfig(ctx context.Context) (*AuthConfigResponse, error) {
 	return &resp, nil
 }
 
-// GetMe retrieves the current user's info.
-// AuthSecurity reports how the signed-in person signs in: their factors at
-// the identity provider, and where to manage them.
+// AuthSecurity reports how the signed-in person signs in: their methods at
+// the identity provider, and where to add more.
 func (c *Client) AuthSecurity(ctx context.Context) (*AuthSecurityResponse, error) {
 	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/auth/security", nil)
 	if err != nil {
@@ -349,6 +348,23 @@ func (c *Client) AuthSecurity(ctx context.Context) (*AuthSecurityResponse, error
 	return &resp, nil
 }
 
+// RemoveSignInMethod removes one of the signed-in person's sign-in methods. id
+// names the passkey or security key and is empty for any other kind. The API
+// refuses it with REAUTHENTICATION_REQUIRED unless the person signed in within
+// the last few minutes.
+func (c *Client) RemoveSignInMethod(ctx context.Context, kind, id string) error {
+	path := "/api/v1/auth/security/methods/" + url.PathEscape(kind)
+	if id != "" {
+		path += "?" + url.Values{"id": {id}}.Encode()
+	}
+	httpReq, err := c.newRequest(ctx, http.MethodDelete, path, nil)
+	if err != nil {
+		return err
+	}
+	return c.do(httpReq, nil)
+}
+
+// GetMe retrieves the current user's info.
 func (c *Client) GetMe(ctx context.Context) (*MeResponse, error) {
 	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/auth/me", nil)
 	if err != nil {

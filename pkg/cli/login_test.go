@@ -93,7 +93,7 @@ func TestResolveIdP_AsksTheControlPlane(t *testing.T) {
 // offline_access is asked for a refresh token its own way on top.
 func TestAuthOptions_PickAnAccountUnlessNamed(t *testing.T) {
 	url := func(idp *identityProvider, account string) string {
-		return oauthConfig(idp, "http://127.0.0.1:1").AuthCodeURL("s", authOptions(idp, account)...)
+		return oauthConfig(idp, "http://127.0.0.1:1").AuthCodeURL("s", authOptions(idp, account, false)...)
 	}
 	modern := &identityProvider{AuthURL: "https://id.example/authorize", ClientID: "c", OfflineAccess: true}
 	with := url(modern, "")
@@ -111,6 +111,16 @@ func TestAuthOptions_PickAnAccountUnlessNamed(t *testing.T) {
 	}
 	if u := url(legacy, "alexander"); !strings.Contains(u, "prompt=consent") || strings.Contains(u, "select_account") {
 		t.Errorf("named account on a legacy issuer keeps consent only: %s", u)
+	}
+}
+
+// A fresh login asks the issuer to sign the person in again even over a live
+// session, for the account it names.
+func TestAuthOptions_FreshAsksForASignIn(t *testing.T) {
+	idp := &identityProvider{AuthURL: "https://id.example/authorize", ClientID: "c", OfflineAccess: true}
+	u := oauthConfig(idp, "http://127.0.0.1:1").AuthCodeURL("s", authOptions(idp, "alexander", true)...)
+	if !strings.Contains(u, "prompt=login") || !strings.Contains(u, "login_hint=alexander") {
+		t.Errorf("fresh login: %s", u)
 	}
 }
 

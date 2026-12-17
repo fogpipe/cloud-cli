@@ -2112,14 +2112,37 @@ type AuthConfigResponse struct {
 
 // AuthSecurityResponse is how the caller signs in, as the identity provider
 // reports it (ADR-132). MFA is "enrolled", "none" or "unknown" — unknown when
-// the platform cannot ask the provider, never rendered as off. Methods are
-// password, passkey, totp, security_key, otp_sms, otp_email, external.
-// ManageURL is where the person changes any of it.
+// the platform cannot ask the provider, never rendered as off. Methods is
+// every method the person holds, one entry per passkey or security key. Add
+// is each kind of method the person may add, with the identity provider's
+// page that adds it; the page asks them to sign in first and returns them to
+// the console.
 type AuthSecurityResponse struct {
-	Issuer    string   `json:"issuer"`
-	ManageURL string   `json:"manage_url"`
-	MFA       string   `json:"mfa"`
-	Methods   []string `json:"methods"`
+	Issuer  string           `json:"issuer"`
+	MFA     string           `json:"mfa"`
+	Methods []SignInMethod   `json:"methods"`
+	Add     []SignInAddition `json:"add"`
+}
+
+// SignInMethod is one way a person signs in. Kind is password, passkey, totp,
+// security_key, otp_sms, otp_email or external. ID names one passkey or
+// security key among several and is empty for every other kind, which a person
+// holds at most one of. Removable says whether the platform will remove it:
+// never a password or an external sign-in, never the last method a person can
+// sign in with, and never the last second factor of a person whose
+// organization requires one.
+type SignInMethod struct {
+	Kind      string `json:"kind"`
+	ID        string `json:"id,omitempty"`
+	Name      string `json:"name,omitempty"`
+	Removable bool   `json:"removable"`
+}
+
+// SignInAddition is a kind of method the person may add, and the identity
+// provider's page that adds it.
+type SignInAddition struct {
+	Kind string `json:"kind"`
+	URL  string `json:"url"`
 }
 
 // MeResponse answers "who is this credential". It answers for every principal
