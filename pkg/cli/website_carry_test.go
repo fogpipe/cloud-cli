@@ -13,31 +13,31 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPlanWebsiteCarry(t *testing.T) {
+func TestPlanWebsite(t *testing.T) {
 	live := map[string]fileMeta{"index.html": {}, "assets/app.js": {}, "old.txt": {}, "game/x.wasm": {}}
 	local := map[string]fileMeta{"index.html": {}, "assets/app.js": {}}
 	exclude := []filterRule{{glob: mustGlob(t, "game/*")}}
 
-	carry, drop := planWebsiteCarry(live, local, nil, false)
-	assert.Empty(t, carry)
-	assert.Equal(t, []string{"game/x.wasm", "old.txt"}, drop)
+	plan := planWebsite(live, local, nil, false)
+	assert.Empty(t, plan.carry)
+	assert.Equal(t, []string{"game/x.wasm", "old.txt"}, plan.drop)
 
-	carry, drop = planWebsiteCarry(live, local, exclude, false)
-	assert.Equal(t, []string{"game/x.wasm"}, carry)
-	assert.Equal(t, []string{"old.txt"}, drop)
+	plan = planWebsite(live, local, exclude, false)
+	assert.Equal(t, []string{"game/x.wasm"}, plan.carry)
+	assert.Equal(t, []string{"old.txt"}, plan.drop)
 
-	carry, drop = planWebsiteCarry(live, local, exclude, true)
-	assert.Equal(t, []string{"game/x.wasm", "old.txt"}, carry)
-	assert.Empty(t, drop)
+	plan = planWebsite(live, local, exclude, true)
+	assert.Equal(t, []string{"game/x.wasm", "old.txt"}, plan.carry)
+	assert.Empty(t, plan.drop)
 
 	include := []filterRule{{glob: mustGlob(t, "*")}, {include: true, glob: mustGlob(t, "index.html")}}
-	carry, drop = planWebsiteCarry(live, local, include, false)
-	assert.Equal(t, []string{"assets/app.js", "game/x.wasm", "old.txt"}, carry)
-	assert.Empty(t, drop)
+	plan = planWebsite(live, local, include, false)
+	assert.Equal(t, []string{"assets/app.js", "game/x.wasm", "old.txt"}, plan.carry)
+	assert.Empty(t, plan.drop)
 
-	carry, drop = planWebsiteCarry(map[string]fileMeta{}, local, exclude, true)
-	assert.Empty(t, carry)
-	assert.Empty(t, drop)
+	plan = planWebsite(map[string]fileMeta{}, local, exclude, true)
+	assert.Empty(t, plan.carry)
+	assert.Empty(t, plan.drop)
 }
 
 func TestCopyWithinBucketKeepsMetadata(t *testing.T) {

@@ -22,7 +22,7 @@ buildGoModule (finalAttrs: {
 
   src = ./.;
 
-  vendorHash = "sha256-RLkH27MULTDgBhoJjwPg3wCLRA0XP8s/kmamIGukHw4=";
+  vendorHash = "sha256-jGLzGsPcfdCRIbkm53hWBp4w+bZ8t63GojxJY7kxLc0=";
 
   subPackages = [ "cmd/fpcloud" ];
 

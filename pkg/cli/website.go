@@ -155,7 +155,11 @@ var websiteDeployCmd = &cobra.Command{
 		"file of the live version that --include/--exclude held out of the upload,\n" +
 		"plus, with --keep-extra, every live file no longer present locally. Every\n" +
 		"other live file is absent from the new version, and is printed as a drop,\n" +
-		"in --dryrun too.",
+		"in --dryrun too.\n\n" +
+		"Text and WebAssembly files of 1 KiB or more are stored compressed beside\n" +
+		"the original (<path>.br and <path>.gz), and a visitor is sent the form\n" +
+		"their browser accepts. A .br or .gz the directory already holds is used\n" +
+		"instead of generating one.",
 	Args: cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		index, errorDoc, _ := websiteFlags(cmd)
@@ -193,17 +197,15 @@ var websiteDeployCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		carry, drop := planWebsiteCarry(live, local, rules, keepExtra)
-		if err := runSync(args[1], fmt.Sprintf("fps://%s/v%d/", b.Name, next), syncOptions{
-			dryrun: dryrun, rules: rules,
-			put: putOpts{webCache: true, cacheRules: cacheRules},
-		}); err != nil {
+		plan := planWebsite(live, local, rules, keepExtra)
+		put := putOpts{webCache: true, cacheRules: cacheRules}
+		if err := uploadWebsite(context.Background(), c, args[1], b, next, plan.upload, local, put, dryrun); err != nil {
 			return err
 		}
-		if err := carryWebsiteFiles(context.Background(), c, b, next, carry, dryrun); err != nil {
+		if err := carryWebsiteFiles(context.Background(), c, b, next, plan.carry, dryrun); err != nil {
 			return err
 		}
-		for _, rel := range drop {
+		for _, rel := range plan.drop {
 			if verbose() {
 				fmt.Printf("%sdrop: fps://%s/%s (live in v%d, absent from v%d)\n", dryPrefix(dryrun), b.Name, rel, b.WebsiteVersion, next)
 			}
@@ -245,36 +247,10 @@ func listLiveWebsite(ctx context.Context, c *client.Client, b *client.Bucket) (m
 		if err != nil {
 			return err
 		}
-		out, err = listMeta(ctx, &remote{cli: cli, bucket: bkt, name: b.Name}, true, "", fmt.Sprintf("v%d/", b.WebsiteVersion), false)
+		out, err = listMeta(ctx, &remote{cli: cli, bucket: bkt, name: b.Name}, true, "", websitePrefix(b.WebsiteVersion), false)
 		return err
 	})
 	return out, err
-}
-
-// planWebsiteCarry decides what of the live version a deploy keeps. A deploy
-// writes into a fresh version prefix, so nothing reaches it unless it is
-// uploaded or carried: a live file held out of the upload by a filter is
-// carried, as a filtered `storage sync` leaves it in place, and with keepExtra
-// so is a live file no longer present locally. Every other live file not
-// uploaded is dropped from the new version.
-func planWebsiteCarry(live, local map[string]fileMeta, rules []filterRule, keepExtra bool) ([]string, []string) {
-	carry, drop := []string{}, []string{}
-	for rel := range live {
-		_, present := local[rel]
-		included := includedByFilters(rules, rel)
-		switch {
-		case !included:
-			carry = append(carry, rel)
-		case present:
-		case keepExtra:
-			carry = append(carry, rel)
-		default:
-			drop = append(drop, rel)
-		}
-	}
-	sort.Strings(carry)
-	sort.Strings(drop)
-	return carry, drop
 }
 
 // carryWebsiteFiles copies each carried file from the live version into the
@@ -291,8 +267,8 @@ func carryWebsiteFiles(ctx context.Context, c *client.Client, b *client.Bucket, 
 		}
 		dst := &remote{cli: cli, bucket: bkt, name: b.Name}
 		for _, rel := range rels {
-			from := joinKey(fmt.Sprintf("v%d", b.WebsiteVersion), rel)
-			to := joinKey(fmt.Sprintf("v%d", next), rel)
+			from := joinKey(websitePrefix(b.WebsiteVersion), rel)
+			to := joinKey(websitePrefix(next), rel)
 			if !dryrun {
 				if err := copyWithinBucket(ctx, cli, bkt, from, to); err != nil {
 					return fmt.Errorf("carry %s from v%d: %w", rel, b.WebsiteVersion, err)
@@ -313,6 +289,8 @@ func copyWithinBucket(ctx context.Context, cli *s3.Client, bucket, from, to stri
 	})
 	return err
 }
+
+func websitePrefix(version int) string { return fmt.Sprintf("v%d/", version) }
 
 // defaultWebsiteVersionsKept is how many recent website versions retention keeps
 // (older ones are pruned after a deploy) when --keep is not given.

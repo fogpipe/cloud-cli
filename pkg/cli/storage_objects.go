@@ -1128,8 +1128,7 @@ var storageSyncCmd = &cobra.Command{
 	},
 }
 
-// syncOptions carries the sync behaviour flags so `website deploy` can reuse
-// the same engine as `storage sync`.
+// syncOptions carries the sync behaviour flags.
 type syncOptions struct {
 	del      bool
 	sizeOnly bool
@@ -1138,8 +1137,8 @@ type syncOptions struct {
 	put      putOpts // Content-Type / Cache-Control applied to uploaded objects
 }
 
-// runSync is the sync engine behind `storage sync SRC DST` (and `website
-// deploy`): copy missing/changed files, optionally delete dest-only ones.
+// runSync is the sync engine behind `storage sync SRC DST`: copy
+// missing/changed files, optionally delete dest-only ones.
 func runSync(srcArg, dstArg string, opts syncOptions) error {
 	del, sizeOnly, dryrun, rules := opts.del, opts.sizeOnly, opts.dryrun, opts.rules
 
