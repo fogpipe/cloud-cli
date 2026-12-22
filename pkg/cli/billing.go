@@ -776,12 +776,13 @@ has used, what is left, and when it runs out at this month's pace.`,
 		pool := credit.Kind == "pool"
 		if pool {
 			fmt.Printf("Credit: %s %s in total\n", formatAmount(credit.Amount), credit.Currency)
-			fmt.Printf("Left:   %s %s\n", formatAmount(credit.Remaining), credit.Currency)
+			left := fmt.Sprintf("Left:   %s %s", formatAmount(credit.Remaining), credit.Currency)
+			if credit.Low {
+				left += " (less than a fifth)"
+			}
+			fmt.Println(left)
 		} else {
 			fmt.Printf("Credit: %s %s a month\n", formatAmount(credit.Amount), credit.Currency)
-		}
-		if credit.Reason != "" {
-			fmt.Printf("Reason: %s\n", credit.Reason)
 		}
 		fmt.Printf("Since:  %s\n", credit.EffectiveFrom.UTC().Format("January 2006"))
 		if credit.EffectiveTo != nil {
@@ -895,11 +896,11 @@ func showInvoice(cmd *cobra.Command, c *client.Client, orgID, invoiceID string) 
 		// quantity, no rate, so those cells say nothing rather than
 		// something that is not there.
 		if l.Kind != "usage" {
-			label := "credit: "
+			label := "credit"
 			if l.Kind == "write_off" {
-				label = "written off: "
+				label = "written off: " + l.Description
 			}
-			rows[i] = []string{month, "", label + l.Description, "", "", "", l.Amount}
+			rows[i] = []string{month, "", label, "", "", "", l.Amount}
 			continue
 		}
 		project := l.ProjectName

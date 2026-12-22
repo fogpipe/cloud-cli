@@ -111,9 +111,9 @@ type CostCredit struct {
 }
 
 // OrgCredit is the credit an organization holds for the month in progress
-// as the organization reads it: what its invoices are taken down by, why,
-// and the months it covers. Granted by the platform operator; an
-// organization reads it and sets it nowhere.
+// as the organization reads it: what its invoices are taken down by and the
+// months it covers. Granted by the platform operator; an organization reads
+// it and sets it nowhere.
 type OrgCredit struct {
 	// Kind is `monthly`, where Amount is taken off each month's invoice and
 	// an unused part lapses with its month, or `pool`, where Amount is one
@@ -121,10 +121,11 @@ type OrgCredit struct {
 	Kind     string `json:"kind"`
 	Amount   string `json:"amount"`
 	Currency string `json:"currency"`
-	Reason   string `json:"reason,omitempty"`
 	// Remaining is what is left of a pool now, the month in progress
-	// counted; absent on a monthly credit.
+	// counted; absent on a monthly credit. Low says less than a fifth of a
+	// pool is left, none included.
 	Remaining string `json:"remaining,omitempty"`
+	Low       bool   `json:"low,omitempty"`
 	// StopsAtZero says the organization runs on this pool alone: once it is
 	// used up, the organization's apps, jobs, runners and websites stop and
 	// its data is kept.
