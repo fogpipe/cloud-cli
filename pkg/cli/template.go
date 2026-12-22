@@ -88,7 +88,7 @@ var templateGetCmd = &cobra.Command{
 			fmt.Printf("Startup:   up to %ds for the first boot before the probes count\n", p.Startup.FailureThreshold*cmp.Or(p.Startup.PeriodSeconds, 10))
 		}
 		if db := t.Needs.Database; db != nil {
-			fmt.Printf("Database:  %s %s, %d instances of %s cpu, %s memory, %s storage\n", db.Engine, db.Version, db.Instances, db.CPU, db.Memory, db.Storage)
+			fmt.Printf("Database:  %s %s, %s cpu, %s memory, %s storage, replica included\n", db.Engine, db.Version, db.CPU, db.Memory, db.Storage)
 		}
 		fmt.Printf("Creates:   %s\n", templateNeeds(*t))
 		if book, prices := templateRates(cmd, c); book != "" {

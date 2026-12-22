@@ -1340,7 +1340,7 @@ type Database struct {
 	Host string `json:"host"`
 	// ReadHost is where the same database's REPLICAS are reached, on the same
 	// Port and with the same credential — a replica is not a second identity.
-	// Every managed database has one, because every one is two instances.
+	// Every managed database has one: its replica is included.
 	//
 	// READS HERE CAN BE STALE: replication is asynchronous, so a row committed
 	// on the primary a moment ago may not have arrived, and a
@@ -1364,15 +1364,14 @@ type Database struct {
 	// schedule every new database gets (fogpipe/cloud-workspace#82). Set by
 	// disabling backups in the backup config, cleared by enabling them.
 	BackupsDisabled bool `json:"backups_disabled"`
-	// CPU/Memory/Storage are the spec the database is running under and are what
-	// UpdateDatabaseRequest changes; Instances is the platform's own number
-	// (ADR-136) and is reported here, never set. All four are read from the live
-	// cluster rather than from a stored copy, so they report what is actually
-	// running, and all four are empty/zero when the cluster cannot be reached.
-	CPU       string `json:"cpu,omitempty"`
-	Memory    string `json:"memory,omitempty"`
-	Storage   string `json:"storage,omitempty"`
-	Instances int64  `json:"instances,omitempty"`
+	// CPU/Memory/Storage are the size the database is running at and are what
+	// UpdateDatabaseRequest changes. Its replica runs at the same size and is
+	// included. All three are read from the live cluster rather than from a
+	// stored copy, so they report what is actually running, and all three are
+	// empty when the cluster cannot be reached.
+	CPU     string `json:"cpu,omitempty"`
+	Memory  string `json:"memory,omitempty"`
+	Storage string `json:"storage,omitempty"`
 	// Extensions names the curated Postgres extensions installed in the
 	// database. Untrusted extensions are installed by the platform, because
 	// CREATE EXTENSION on one is superuser-only and a managed database hands
@@ -1425,7 +1424,7 @@ type DatabaseConnection struct {
 	Password  string `json:"password"`
 	URL       string `json:"url"`
 	// ReadHost/ReadURL are where the same database's REPLICAS are reached,
-	// which every managed database has because every one is two instances.
+	// which every managed database has: its replica is included.
 	// Writes are refused there — Postgres answers `cannot execute INSERT in a
 	// read-only transaction` — and the credential is the same one; a replica
 	// is not a second identity.
@@ -3614,8 +3613,7 @@ type TemplateNeeds struct {
 }
 
 // TemplateDatabase is the managed Postgres a template needs, and the size it
-// is created at: CPU, Memory and Storage are per instance, and every managed
-// database runs Instances of them.
+// is created at. Its replica runs at the same size and is included.
 type TemplateDatabase struct {
 	Engine     string   `json:"engine"`
 	Version    string   `json:"version"`
@@ -3623,7 +3621,6 @@ type TemplateDatabase struct {
 	CPU        string   `json:"cpu"`
 	Memory     string   `json:"memory"`
 	Storage    string   `json:"storage"`
-	Instances  int      `json:"instances"`
 }
 
 // TemplateBucket is the bucket a template needs.

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -1060,15 +1059,6 @@ func dbPoolAddress(db *client.Database) string {
 }
 
 // orDash renders an empty value as a muted dash.
-// instanceCount renders an instance count the way orDash renders a string: a
-// database whose cluster could not be read reports nothing rather than "0",
-// which would read as a database that is scaled to zero.
-func instanceCount(n int64) string {
-	if n == 0 {
-		return ""
-	}
-	return strconv.FormatInt(n, 10)
-}
 
 func orDash(v string) string {
 	if v == "" {
@@ -1117,7 +1107,6 @@ func dbDetailRows(db *client.Database, addr string) [][]string {
 		{"CPU", orDash(db.CPU)},
 		{"Memory", orDash(db.Memory)},
 		{"Storage", orDash(db.Storage)},
-		{"Instances", orDash(instanceCount(db.Instances))},
 		{"Address", addr},
 		{"Read address", orDash(dbReadAddress(db))},
 	}...)
