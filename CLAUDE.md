@@ -163,7 +163,7 @@ is built from the cobra tree and needs no network.
 
 ## The workflows run on GitHub's runners, on purpose
 
-Every workflow here is `runs-on: ubuntu-latest`, never the `fpcloud` pool the
+Every workflow here runs on GitHub's hosted runners, never the `fpcloud` pool the
 platform's own CI uses (`fogpipe/cloud-workspace#955`). This repo is public: a
 fork's pull request runs its workflow on whatever runner the repo names, and a
 pod on node-2 beside the databases is not a place for a stranger's code.
