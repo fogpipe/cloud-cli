@@ -828,10 +828,47 @@ type Invoice struct {
 	Outstanding string `json:"outstanding,omitempty"`
 	Refunded    string `json:"refunded,omitempty"`
 	ChargedBack string `json:"charged_back,omitempty"`
-	// CreditNotes and Lines are populated only when fetching a single
-	// invoice.
+	// CreditNotes, Movements and Lines are populated only when fetching a
+	// single invoice. Movements is what happened to an issued invoice's
+	// money, oldest first: Due plus every movement's Amount is Outstanding.
 	CreditNotes []*CreditNote      `json:"credit_notes,omitempty"`
+	Movements   []*InvoiceMovement `json:"movements,omitempty"`
 	Lines       []*InvoiceLineItem `json:"lines,omitempty"`
+}
+
+// The kinds of an InvoiceMovement.
+const (
+	// MovementNotPaid is the invoice first found unpaid: its charge failed,
+	// no card was on file, or its day passed. It carries no amount.
+	MovementNotPaid = "not_paid"
+	// MovementCreditNote is a credit note taking its total off the invoice.
+	MovementCreditNote = "credit_note"
+	// MovementPayment is a card payment of the invoice.
+	MovementPayment = "payment"
+	// MovementRefund is money paid back to the card.
+	MovementRefund = "refund"
+	// MovementChargeback is a card holder's dispute taking a payment back,
+	// and MovementChargebackReversed the bank deciding against it.
+	MovementChargeback         = "chargeback"
+	MovementChargebackReversed = "chargeback_reversed"
+)
+
+// InvoiceMovement is one thing that changed what an issued invoice has left
+// to pay. Amount is a signed decimal as it moves what is left to pay: a
+// credit note, a payment and a reversed dispute lower it and are negative, a
+// refund and a dispute raise it and are positive. A movement of kind
+// MovementNotPaid has no amount. ID is stable for the movement.
+type InvoiceMovement struct {
+	ID     string    `json:"id"`
+	Kind   string    `json:"kind"`
+	At     time.Time `json:"at"`
+	Amount string    `json:"amount,omitempty"`
+	// CreditNoteID is the credit note of a credit note's movement, and of a
+	// refund a credit note made; Number that credit note's number, when it
+	// has one. PaymentID is the payment of every other kind but not_paid.
+	CreditNoteID string `json:"credit_note_id,omitempty"`
+	Number       string `json:"number,omitempty"`
+	PaymentID    string `json:"payment_id,omitempty"`
 }
 
 // CreditNote corrects an issued invoice: a document of its own, issued once

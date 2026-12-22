@@ -949,19 +949,62 @@ func showInvoice(cmd *cobra.Command, c *client.Client, orgID, invoiceID string) 
 		renderTable([]string{"CREDIT NOTE", "DATE", "CREDITED", "REASON", "ID"}, notes)
 		fmt.Printf("\n  Now asks for: %s %s\n", inv.Owed, inv.Currency)
 	}
-	if inv.Refunded != "" {
-		fmt.Printf("  Paid back to the card: %s %s\n", inv.Refunded, inv.Currency)
+	if len(inv.Movements) > 0 {
+		fmt.Println()
+		moves := make([][]string, len(inv.Movements))
+		for i, m := range inv.Movements {
+			amount := ""
+			if m.Amount != "" {
+				amount = signed(m.Amount) + " " + inv.Currency
+			}
+			moves[i] = []string{m.At.UTC().Format("2006-01-02"), movementWords(m), amount}
+		}
+		renderTable([]string{"DATE", "WHAT HAPPENED", "LEFT TO PAY"}, moves)
+		fmt.Println()
 	}
-	if inv.ChargedBack != "" {
-		fmt.Printf("  Taken back by a card dispute: %s %s\n", inv.ChargedBack, inv.Currency)
-	}
+	// A paid invoice a refund alone left short asks for nothing, so only an
+	// unpaid one says what is left; one that received more than it asks for
+	// says what goes back.
 	if inv.PaymentStatus == "unpaid" && inv.Outstanding != "" {
 		fmt.Printf("  Left to pay: %s %s\n", inv.Outstanding, inv.Currency)
+	}
+	if back, over := strings.CutPrefix(inv.Outstanding, "-"); over {
+		fmt.Printf("  To be paid back: %s %s\n", back, inv.Currency)
 	}
 	if words := invoicePaymentWords(inv); words != "" {
 		fmt.Println("  " + words)
 	}
 	return nil
+}
+
+// movementWords names a movement of an invoice's money as its row reads.
+func movementWords(m *client.InvoiceMovement) string {
+	switch m.Kind {
+	case client.MovementNotPaid:
+		return "Not paid"
+	case client.MovementCreditNote:
+		if m.Number != "" {
+			return "Credit note " + m.Number
+		}
+		return "Credit note"
+	case client.MovementPayment:
+		return "Paid by card"
+	case client.MovementRefund:
+		return "Paid back to the card"
+	case client.MovementChargeback:
+		return "Card dispute"
+	case client.MovementChargebackReversed:
+		return "Card dispute reversed"
+	}
+	return m.Kind
+}
+
+// signed writes a decimal amount with its sign, a plus on one that has none.
+func signed(amount string) string {
+	if strings.HasPrefix(amount, "-") || strings.HasPrefix(amount, "+") {
+		return amount
+	}
+	return "+" + amount
 }
 
 // invoicePaymentWords says how an issued invoice stands with its payment,
