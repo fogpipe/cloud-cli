@@ -591,6 +591,11 @@ type UnpaidInvoices struct {
 	Invoices []InvoiceToPay `json:"invoices"`
 	Total    string         `json:"total"`
 	Currency string         `json:"currency"`
+	// PaymentInFlight is a payment of an unpaid invoice that was opened on
+	// the payment provider's page and is not finished, or is being confirmed.
+	// It is finished, on its own page, before anything else is started; its
+	// invoice is not among Invoices.
+	PaymentInFlight string `json:"payment_in_flight,omitempty"`
 }
 
 // CardRemoval says whether the card on file can be removed. A card is

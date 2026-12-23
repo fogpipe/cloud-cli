@@ -1647,6 +1647,9 @@ func printPaymentMethod(pm *client.PaymentMethod) {
 		}
 		fmt.Println()
 	}
+	if u := pm.Unpaid; u != nil && u.PaymentInFlight != "" {
+		fmt.Printf("A payment of an unpaid invoice is not finished: fpcloud billing payments %s\n", u.PaymentInFlight)
+	}
 	if pm.StopsWithoutCard {
 		if pm.Card == nil {
 			fmt.Println("With a card the organization keeps running when its credit is used up, and what it uses above the credit is invoiced.")
