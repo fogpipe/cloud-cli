@@ -575,6 +575,48 @@ type PaymentMethod struct {
 	// stopped when its credit is used up: a card is what keeps it running
 	// past the credit, and removing the card brings the stop back.
 	StopsWithoutCard bool `json:"stops_without_card,omitempty"`
+	// Removal says whether the card on file can be removed now, set while
+	// one is on file.
+	Removal *CardRemoval `json:"removal,omitempty"`
+}
+
+// CardRemoval says whether the card on file can be removed. A card is
+// replaced at any time, by adding another, and removed only when nothing in
+// the organization costs money and nothing is owed or still to be invoiced.
+// What stands in the way is named here, so it is known before anyone asks.
+type CardRemoval struct {
+	Allowed bool `json:"allowed"`
+	// Resources are the resources that cost money while they exist, the
+	// first twenty by project and name; ResourceCount is how many there are.
+	Resources     []CardRemovalResource `json:"resources"`
+	ResourceCount int                   `json:"resource_count"`
+	// Invoices are the invoices not yet paid, oldest first.
+	Invoices []CardRemovalInvoice `json:"invoices"`
+	// UsageNotInvoiced is what the usage not yet invoiced comes to above the
+	// organization's credit, absent with none. The month's invoice charges
+	// it to the card. Currency is the one it and the invoices are in.
+	UsageNotInvoiced string `json:"usage_not_invoiced,omitempty"`
+	Currency         string `json:"currency,omitempty"`
+}
+
+// CardRemovalResource is one resource that costs money while it exists.
+type CardRemovalResource struct {
+	// Kind is app, database, bucket, runner or job.
+	Kind        string `json:"kind"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	ProjectID   string `json:"project_id"`
+	ProjectName string `json:"project_name"`
+}
+
+// CardRemovalInvoice is one invoice not yet paid.
+type CardRemovalInvoice struct {
+	ID string `json:"id"`
+	// Number is the invoice's number, absent on a test document.
+	Number      string    `json:"number,omitempty"`
+	PeriodStart time.Time `json:"period_start"`
+	// Outstanding is what is left to pay of it.
+	Outstanding string `json:"outstanding"`
 }
 
 // Onboarding is where an organization stands with its onboarding: what comes

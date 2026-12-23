@@ -1258,8 +1258,10 @@ var billingPaymentMethodCmd = &cobra.Command{
 A card is added from the Billing page in the console, where it is entered on
 the payment provider's own page and kept by the provider: Fogpipe never sees
 the card number, only its brand, last four digits and expiry. Nothing here
-starts a payment. Reading needs a billing role; removing a card needs
-billing.admin.`,
+starts a payment. A card is replaced at any time, by adding another in the
+console. It is removed only once nothing in the organization costs money and
+nothing is owed or still to be invoiced: show says what stands in the way.
+Reading needs a billing role; removing a card needs billing.admin.`,
 }
 
 var billingPaymentMethodShowCmd = &cobra.Command{
@@ -1295,13 +1297,22 @@ var billingPaymentMethodDeleteCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
+		c := getClient()
+		// What stands in the way is said before anything is asked.
+		pm, err := c.GetPaymentMethod(cmd.Context(), orgID)
+		if err != nil {
+			return err
+		}
+		if r := pm.Removal; r != nil && !r.Allowed {
+			return fmt.Errorf("the card on file cannot be removed yet:\n  %s\nIt can be replaced in the console",
+				strings.Join(cardRemovalBlockers(r), "\n  "))
+		}
 		if yes, _ := cmd.Flags().GetBool("yes"); !yes {
-			ok, err := confirm("Remove the card on file?", "Invoices are no longer charged to it.", "Remove")
+			ok, err := confirm("Remove the card on file?", "Nothing that costs money can be created until a card is added again.", "Remove")
 			if err != nil || !ok {
 				return err
 			}
 		}
-		c := getClient()
 		withSpinner("Removing card...", func() {
 			err = c.DeletePaymentMethod(cmd.Context(), orgID)
 		})
@@ -1593,6 +1604,12 @@ func printPaymentMethod(pm *client.PaymentMethod) {
 			card += ", expires " + pm.Card.Expiry
 		}
 		fmt.Printf("Card on file: %s (added %s)\n", card, pm.Card.Since.Format("2006-01-02"))
+		if r := pm.Removal; r != nil && !r.Allowed {
+			fmt.Println("It can be replaced in the console. It cannot be removed yet:")
+			for _, line := range cardRemovalBlockers(r) {
+				fmt.Println("  " + line)
+			}
+		}
 	}
 	if pm.StopsWithoutCard {
 		if pm.Card == nil {
@@ -1617,6 +1634,25 @@ func printPaymentMethod(pm *client.PaymentMethod) {
 			fmt.Println(line + ".")
 		}
 	}
+}
+
+// cardRemovalBlockers says what stands in the way of removing the card on
+// file, one line each.
+func cardRemovalBlockers(r *client.CardRemoval) []string {
+	var out []string
+	for _, res := range r.Resources {
+		out = append(out, fmt.Sprintf("%s %s in project %s costs money while it exists", res.Kind, res.Name, res.ProjectName))
+	}
+	if more := r.ResourceCount - len(r.Resources); more > 0 {
+		out = append(out, fmt.Sprintf("and %d more resources that cost money", more))
+	}
+	for _, inv := range r.Invoices {
+		out = append(out, fmt.Sprintf("the invoice for %s is not paid (%s %s)", inv.PeriodStart.Format("January 2006"), inv.Outstanding, r.Currency))
+	}
+	if r.UsageNotInvoiced != "" {
+		out = append(out, fmt.Sprintf("usage not yet invoiced comes to %s %s, charged to the card with the month's invoice", r.UsageNotInvoiced, r.Currency))
+	}
+	return out
 }
 
 // percentList renders thresholds as "50%, 90%, 100%".
