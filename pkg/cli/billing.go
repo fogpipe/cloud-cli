@@ -1405,7 +1405,32 @@ func paymentWords(p *client.BillingPayment) string {
 	if p.Mode == "test" {
 		line += " Test mode: no money moves."
 	}
+	for _, c := range p.ThenCharges {
+		line += "\n  " + listedChargeWords(c, p.Currency)
+	}
 	return line
+}
+
+// listedChargeWords says how one invoice a payment listed stands: charged to
+// the card the payment kept, or why not.
+func listedChargeWords(c client.ListedCharge, currency string) string {
+	invoice := "The invoice for " + c.PeriodStart.Format("January 2006")
+	amount := c.Amount + " " + currency
+	switch c.State {
+	case "waiting":
+		return invoice + " is charged " + amount + " to the card once this payment is paid."
+	case "charging":
+		return invoice + " is being charged " + amount + " to the card."
+	case "paid":
+		return invoice + " was charged to the card and is paid."
+	case "failed":
+		return invoice + " is still unpaid: the card could not be charged " + amount + "."
+	case "skipped":
+		return invoice + " was paid or credited meanwhile and was not charged."
+	case "card_not_kept":
+		return invoice + " was not charged and is still unpaid: the card was not kept."
+	}
+	return invoice + " was not charged."
 }
 
 // billingDetailsCmd is hidden for the reason billingPaymentMethodCmd is: the
@@ -1610,6 +1635,17 @@ func printPaymentMethod(pm *client.PaymentMethod) {
 				fmt.Println("  " + line)
 			}
 		}
+	}
+	if u := pm.Unpaid; u != nil && len(u.Invoices) > 0 {
+		noun := "invoices are"
+		if len(u.Invoices) == 1 {
+			noun = "invoice is"
+		}
+		fmt.Printf("%d %s unpaid, %s %s in all.", len(u.Invoices), noun, u.Total, u.Currency)
+		if pm.Card == nil {
+			fmt.Print(" Adding a card on the Billing page in the console pays them.")
+		}
+		fmt.Println()
 	}
 	if pm.StopsWithoutCard {
 		if pm.Card == nil {

@@ -578,6 +578,19 @@ type PaymentMethod struct {
 	// Removal says whether the card on file can be removed now, set while
 	// one is on file.
 	Removal *CardRemoval `json:"removal,omitempty"`
+	// Unpaid is the invoices found unpaid, absent with none. With no card on
+	// file, adding a card in the console pays them in one act: one on the
+	// payment provider's page, the others charged to the card once it is
+	// kept.
+	Unpaid *UnpaidInvoices `json:"unpaid,omitempty"`
+}
+
+// UnpaidInvoices is the invoices found unpaid, oldest first, with what is left
+// to pay of them in all.
+type UnpaidInvoices struct {
+	Invoices []InvoiceToPay `json:"invoices"`
+	Total    string         `json:"total"`
+	Currency string         `json:"currency"`
 }
 
 // CardRemoval says whether the card on file can be removed. A card is
@@ -591,7 +604,7 @@ type CardRemoval struct {
 	Resources     []CardRemovalResource `json:"resources"`
 	ResourceCount int                   `json:"resource_count"`
 	// Invoices are the invoices not yet paid, oldest first.
-	Invoices []CardRemovalInvoice `json:"invoices"`
+	Invoices []InvoiceToPay `json:"invoices"`
 	// UsageNotInvoiced is what the usage not yet invoiced comes to above the
 	// organization's credit, absent with none. The month's invoice charges
 	// it to the card. Currency is the one it and the invoices are in.
@@ -609,8 +622,8 @@ type CardRemovalResource struct {
 	ProjectName string `json:"project_name"`
 }
 
-// CardRemovalInvoice is one invoice not yet paid.
-type CardRemovalInvoice struct {
+// InvoiceToPay is one invoice not yet paid.
+type InvoiceToPay struct {
 	ID string `json:"id"`
 	// Number is the invoice's number, absent on a test document.
 	Number      string    `json:"number,omitempty"`
@@ -742,9 +755,16 @@ type InvoicePaymentInFlight struct {
 // payment provider's checkout, and the card the invoice is paid with there is
 // kept as the card on file, replacing one already there. A version that is
 // not the current one is refused.
+//
+// UnpaidTotal, with Consent, pays everything found unpaid in one act: it is
+// what is left to pay of every unpaid invoice together, as the payment method
+// read gave it and the person was shown. The invoice named is paid on the
+// checkout, and once its card is kept the other unpaid invoices are charged
+// to it, each once. Refused when the sum is no longer what is unpaid.
 type PayInvoiceRequest struct {
-	CardOnFile bool   `json:"card_on_file,omitempty"`
-	Consent    string `json:"consent,omitempty"`
+	CardOnFile  bool   `json:"card_on_file,omitempty"`
+	Consent     string `json:"consent,omitempty"`
+	UnpaidTotal string `json:"unpaid_total,omitempty"`
 }
 
 // InvoicePayment is the answer to paying an invoice: the payment, and for a
@@ -780,9 +800,33 @@ type BillingPayment struct {
 	FailureReason string `json:"failure_reason,omitempty"`
 	// CheckoutURL is where it is completed while it is in flight, given only
 	// to the person who started it.
-	CheckoutURL string    `json:"checkout_url,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	CheckoutURL string `json:"checkout_url,omitempty"`
+	// ThenCharges are the other unpaid invoices this payment was started to
+	// pay as well: each is charged to the card once this payment is paid and
+	// its card kept. Absent for a payment of one invoice alone.
+	ThenCharges []ListedCharge `json:"then_charges,omitempty"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+// ListedCharge is one invoice a payment listed to be charged to the card it
+// keeps.
+type ListedCharge struct {
+	InvoiceID string `json:"invoice_id"`
+	// Number is the invoice's number, absent on a test document.
+	Number      string    `json:"number,omitempty"`
+	PeriodStart time.Time `json:"period_start"`
+	// Amount is what was left to pay of it when the payment was started,
+	// the most it is charged.
+	Amount string `json:"amount"`
+	// State is how it stands: waiting while the payment that listed it is in
+	// flight; charging, paid or failed once the card is charged for it;
+	// skipped when it was paid or credited meanwhile; card_not_kept when the
+	// payment was paid and left no card on file; not_charged when the
+	// payment did not go through.
+	State string `json:"state"`
+	// PaymentID is the charge made for it, once there is one.
+	PaymentID string `json:"payment_id,omitempty"`
 }
 
 // SetPaymentMethodRequest starts adding a card. Consent is the version of the
