@@ -2032,6 +2032,7 @@ type Secret struct {
 	OrganizationID  string `json:"organization_id,omitempty"`
 	Name            string `json:"name"`
 	OwnerInstanceID string `json:"owner_instance_id,omitempty"`
+	Database        string `json:"database,omitempty"`
 	OwnerBucketID   string `json:"owner_bucket_id,omitempty"`
 	// OwnerAppID is set on a secret a template generated for the app
 	// (ADR-297): it is deleted with the app, and the tenant still reads and
@@ -3592,6 +3593,7 @@ type RunnerStatus struct {
 type DatabaseSubscription struct {
 	Name        string `json:"name"`
 	InstanceID  string `json:"instance_id"`
+	Database    string `json:"database,omitempty"`
 	Publication string `json:"publication"`
 	// PublicationDBName is the database the publication lives in on the source,
 	// when that is not the one the connection names.
@@ -3659,6 +3661,7 @@ type DatabaseSubscriptionHealth struct {
 // owns and names, and never returned by any read. The platform stores no copy.
 type CreateDatabaseSubscriptionRequest struct {
 	Name              string `json:"name"`
+	Database          string `json:"database,omitempty"`
 	Publication       string `json:"publication"`
 	PublicationDBName string `json:"publication_dbname,omitempty"`
 	Host              string `json:"host"`
@@ -4002,4 +4005,17 @@ type TestFirewallRequest struct {
 // the target's project, to an app or a website.
 type AttachFirewallRequest struct {
 	Firewall string `json:"firewall"`
+}
+
+type InstanceDatabase struct {
+	Name      string            `json:"name"`
+	Owner     string            `json:"owner"`
+	Status    string            `json:"status"`
+	CreatedAt time.Time         `json:"created_at"`
+	Secrets   map[string]string `json:"secrets,omitempty"`
+	UsedBy    []string          `json:"used_by,omitempty"`
+}
+
+type CreateInstanceDatabaseRequest struct {
+	Name string `json:"name"`
 }

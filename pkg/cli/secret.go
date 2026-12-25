@@ -309,6 +309,8 @@ func secretDisplayName(sec *client.Secret) string {
 func secretOwner(sec *client.Secret) string {
 	var owner string
 	switch {
+	case sec.OwnerInstanceID != "" && sec.Database != "":
+		owner = "database " + sec.Database
 	case sec.OwnerInstanceID != "":
 		owner = "instance"
 	case sec.OwnerBucketID != "":

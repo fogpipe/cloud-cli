@@ -167,6 +167,7 @@ func subscriptionRequest(cmd *cobra.Command) (*client.CreateDatabaseSubscription
 	}
 	req := &client.CreateDatabaseSubscriptionRequest{
 		Name:              flagStr(cmd, "name"),
+		Database:          flagStr(cmd, "database"),
 		Publication:       flagStr(cmd, "publication"),
 		PublicationDBName: flagStr(cmd, "publication-dbname"),
 		Host:              u.Hostname(),
@@ -284,6 +285,7 @@ func subscriptionLag(h client.DatabaseSubscriptionHealth) string {
 func subscriptionRows(sub *client.DatabaseSubscription) [][]string {
 	rows := [][]string{
 		{"Name", sub.Name},
+		{"Database", orDash(sub.Database)},
 		{"Publication", sub.Publication},
 		{"Source", fmt.Sprintf("%s@%s:%d/%s", sub.Source.User, sub.Source.Host, sub.Source.Port, sub.Source.DBName)},
 		{"SSL mode", orDash(sub.Source.SSLMode)},
@@ -327,6 +329,7 @@ func subscriptionCount(n *int64) string {
 // command's set would carry one case's answers into the next.
 func registerSubscribeFlags(cmd *cobra.Command) {
 	cmd.Flags().String("name", "", "Name for the subscription")
+	cmd.Flags().String("database", "", "Database in the instance to replicate into, when it holds more than one")
 	cmd.Flags().String("from", "", "Source connection URL, e.g. postgres://user@db.example.com:5432/postgres?sslmode=require")
 	cmd.Flags().String("publication", "", "Publication to subscribe to on the source")
 	cmd.Flags().String("publication-dbname", "", "Database holding the publication, when it is not the one --from names")

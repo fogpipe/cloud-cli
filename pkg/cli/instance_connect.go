@@ -40,6 +40,8 @@ var dbConnectCmd = &cobra.Command{
 		"write or drop any of it, for a session opened to look rather than to\n" +
 		"change. It covers tables you create later too. The default stays\n" +
 		"writable, because this is the documented path for migrations and psql.\n\n" +
+		"--database picks which database the URL names, as its owner. It is\n" +
+		"required once the instance holds more than one.\n\n" +
 		"--replica connects to the instance's standby rather than its primary,\n" +
 		"so a heavy read does not compete with the traffic serving your writes.\n" +
 		"READS THERE CAN BE STALE: replication is asynchronous, so a row you just\n" +
@@ -63,11 +65,8 @@ func runDBConnect(cmd *cobra.Command, args []string) error {
 	}
 	readOnly, _ := cmd.Flags().GetBool("read-only")
 	replica, _ := cmd.Flags().GetBool("replica")
-	get := c.GetInstanceConnection
-	if readOnly {
-		get = c.GetReadOnlyInstanceConnection
-	}
-	conn, err := get(ctx, id)
+	database, _ := cmd.Flags().GetString("database")
+	conn, err := c.GetInstanceDatabaseConnection(ctx, id, client.InstanceConnectionQuery{ReadOnly: readOnly, Database: database})
 	if err != nil {
 		return err
 	}
@@ -215,6 +214,7 @@ func relayLocal(local net.Conn, ws *websocket.Conn) {
 func init() {
 	dbConnectCmd.Flags().Int("port", 0, "Local port to listen on (default: a random free port)")
 	dbConnectCmd.Flags().Bool("read-only", false, "Mint a credential that can read but not write")
+	dbConnectCmd.Flags().String("database", "", "Database to connect to, when the instance holds more than one")
 	dbConnectCmd.Flags().Bool("replica", false, "Connect to the standby instead of the primary; reads may be stale")
 	dbCmd.AddCommand(dbConnectCmd)
 }

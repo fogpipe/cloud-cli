@@ -119,7 +119,8 @@ type ChangelogQuery struct {
 }
 
 type InstanceConnectionQuery struct {
-	ReadOnly bool `query:"read_only"`
+	ReadOnly bool   `query:"read_only"`
+	Database string `query:"database"`
 }
 
 type InstanceTunnelQuery struct {

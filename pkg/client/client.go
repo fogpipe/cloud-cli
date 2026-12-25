@@ -2242,7 +2242,11 @@ func (c *Client) GetInstance(ctx context.Context, id string) (*Instance, error) 
 // GetInstanceConnection retrieves an instance's live connection info (incl. the
 // real CNPG password) for the `instance connect` tunnel path.
 func (c *Client) GetInstanceConnection(ctx context.Context, id string) (*InstanceConnection, error) {
-	return c.databaseConnection(ctx, id, false)
+	return c.databaseConnection(ctx, id, InstanceConnectionQuery{})
+}
+
+func (c *Client) GetInstanceDatabaseConnection(ctx context.Context, id string, q InstanceConnectionQuery) (*InstanceConnection, error) {
+	return c.databaseConnection(ctx, id, q)
 }
 
 // GetReadOnlyInstanceConnection asks for a credential that cannot write.
@@ -2250,11 +2254,11 @@ func (c *Client) GetInstanceConnection(ctx context.Context, id string) (*Instanc
 // that cannot mint one, so a caller never gets a writable credential it did not
 // ask for.
 func (c *Client) GetReadOnlyInstanceConnection(ctx context.Context, id string) (*InstanceConnection, error) {
-	return c.databaseConnection(ctx, id, true)
+	return c.databaseConnection(ctx, id, InstanceConnectionQuery{ReadOnly: true})
 }
 
-func (c *Client) databaseConnection(ctx context.Context, id string, readOnly bool) (*InstanceConnection, error) {
-	path := "/api/v1/instances/" + id + "/connection" + encodeQuery(InstanceConnectionQuery{ReadOnly: readOnly})
+func (c *Client) databaseConnection(ctx context.Context, id string, q InstanceConnectionQuery) (*InstanceConnection, error) {
+	path := "/api/v1/instances/" + id + "/connection" + encodeQuery(q)
 	httpReq, err := c.newRequest(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, err
@@ -2264,6 +2268,54 @@ func (c *Client) databaseConnection(ctx context.Context, id string, readOnly boo
 		return nil, err
 	}
 	return &conn, nil
+}
+
+func (c *Client) ListInstanceDatabases(ctx context.Context, instanceID string) ([]InstanceDatabase, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/instances/"+instanceID+"/databases", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []InstanceDatabase
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *Client) GetInstanceDatabase(ctx context.Context, instanceID, name string) (*InstanceDatabase, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/instances/"+instanceID+"/databases/"+url.PathEscape(name), nil)
+	if err != nil {
+		return nil, err
+	}
+	var out InstanceDatabase
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *Client) CreateInstanceDatabase(ctx context.Context, instanceID string, req CreateInstanceDatabaseRequest) (*InstanceDatabase, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/instances/"+instanceID+"/databases", req)
+	if err != nil {
+		return nil, err
+	}
+	var out InstanceDatabase
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (c *Client) DeleteInstanceDatabase(ctx context.Context, instanceID, name string) (*InstanceDatabase, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/instances/"+instanceID+"/databases/"+url.PathEscape(name), nil)
+	if err != nil {
+		return nil, err
+	}
+	var out InstanceDatabase
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // InstanceAuditLog reads what people ran through an instance's tunnels, newest
