@@ -1501,11 +1501,6 @@ type Database struct {
 	CPU     string `json:"cpu,omitempty"`
 	Memory  string `json:"memory,omitempty"`
 	Storage string `json:"storage,omitempty"`
-	// Extensions names the curated Postgres extensions installed in the
-	// database. Untrusted extensions are installed by the platform, because
-	// CREATE EXTENSION on one is superuser-only and a managed database hands
-	// out no superuser.
-	Extensions []string `json:"extensions"`
 	// ReplicationLagSeconds is how far the replica trails the primary, read
 	// from the live cluster. It is what makes the staleness of a read against
 	// the replica endpoint a number a tenant can see rather than a warning they
@@ -1586,8 +1581,6 @@ type CreateDatabaseRequest struct {
 	Memory      string `json:"memory,omitempty"`
 	Storage     string `json:"storage,omitempty"`
 	Pooler      bool   `json:"pooler,omitempty"`
-	// Extensions names curated extensions to install at create.
-	Extensions []string `json:"extensions,omitempty"`
 }
 
 // UpdateDatabaseRequest is the request body for reconciling a database's spec.
@@ -1599,9 +1592,6 @@ type UpdateDatabaseRequest struct {
 	Storage     string `json:"storage,omitempty"`
 	Version     string `json:"version,omitempty"`
 	Pooler      *bool  `json:"pooler,omitempty"`
-	// Extensions replaces the installed set; nil leaves it unchanged, an empty
-	// list uninstalls what the platform installed.
-	Extensions *[]string `json:"extensions,omitempty"`
 }
 
 // Bucket is a managed S3 object-storage bucket on the Garage store (ADR-039).
@@ -3744,12 +3734,11 @@ type TemplateNeeds struct {
 // TemplateDatabase is the managed Postgres a template needs, and the size it
 // is created at. Its replica runs at the same size and is included.
 type TemplateDatabase struct {
-	Engine     string   `json:"engine"`
-	Version    string   `json:"version"`
-	Extensions []string `json:"extensions"`
-	CPU        string   `json:"cpu"`
-	Memory     string   `json:"memory"`
-	Storage    string   `json:"storage"`
+	Engine  string `json:"engine"`
+	Version string `json:"version"`
+	CPU     string `json:"cpu"`
+	Memory  string `json:"memory"`
+	Storage string `json:"storage"`
 }
 
 // TemplateBucket is the bucket a template needs.

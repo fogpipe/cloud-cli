@@ -93,9 +93,9 @@ attributed at all. Your application's own traffic is never recorded here: it
 connects as your own role, and the audit filter is attached to the session
 roles the platform mints.
 
-Needs the pgaudit extension on the database:
+Needs the pgaudit extension created in the database:
 
-  fpcloud db update mydb --extension pgaudit --cpu 500m --memory 1Gi --storage 10Gi
+  create extension pgaudit;
 
 Entries live with your logs and reach back as far as they do (14 days). The
 platform can say who connected for as long as the audit log exists, and what

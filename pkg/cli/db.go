@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -59,7 +58,6 @@ var dbCreateCmd = &cobra.Command{
 		memory, _ := cmd.Flags().GetString("memory")
 		storage, _ := cmd.Flags().GetString("storage")
 		pooler, _ := cmd.Flags().GetBool("pooler")
-		extensions, _ := cmd.Flags().GetStringSlice("extension")
 
 		outputFormat := rootCmd.Flag("output").Value.String()
 		c := getClient()
@@ -85,7 +83,6 @@ var dbCreateCmd = &cobra.Command{
 				Memory:      memory,
 				Storage:     storage,
 				Pooler:      pooler,
-				Extensions:  extensions,
 			})
 		}
 
@@ -109,9 +106,6 @@ var dbCreateCmd = &cobra.Command{
 			{"Engine", db.Engine},
 			{"Version", db.Version},
 			{"Status", renderStatus(db.Status)},
-		}
-		if len(db.Extensions) > 0 {
-			pairs = append(pairs, []string{"Extensions", strings.Join(db.Extensions, ", ")})
 		}
 		if len(db.Secrets) > 0 {
 			// The credential's home, one secret per value (ADR-296):
@@ -853,16 +847,9 @@ var dbUpdateCmd = &cobra.Command{
 			p, _ := cmd.Flags().GetBool("pooler")
 			req.Pooler = &p
 		}
-		// The whole set is replaced, so `--extension ""` uninstalls everything
-		// the platform installed rather than being read as "no opinion".
-		if cmd.Flags().Changed("extension") {
-			e, _ := cmd.Flags().GetStringSlice("extension")
-			e = slices.DeleteFunc(e, func(name string) bool { return name == "" })
-			req.Extensions = &e
-		}
 		if req.DisplayName == "" && req.CPU == "" && req.Memory == "" && req.Storage == "" && req.Version == "" &&
-			req.Pooler == nil && req.Extensions == nil {
-			return fmt.Errorf("nothing to update: set at least one of --display-name --cpu --memory --storage --postgres-version --pooler --extension")
+			req.Pooler == nil {
+			return fmt.Errorf("nothing to update: set at least one of --display-name --cpu --memory --storage --postgres-version --pooler")
 		}
 		if estimating(cmd) {
 			// What the database would run under after the change: the
@@ -882,27 +869,6 @@ var dbUpdateCmd = &cobra.Command{
 			}
 			return printQuote(q)
 		}
-		// Removing one uninstalls it, and `drop extension` takes what it created
-		// along — for pg_statecharts, the state machines in its own schema. That
-		// is data loss from an update flag, so it is confirmed like a delete
-		// (fogpipe/cloud-workspace#295); the platform refuses the removal outright
-		// when anything the tenant made still depends on it.
-		if dropped := removedExtensions(existing.Extensions, req); len(dropped) > 0 {
-			yes, _ := cmd.Flags().GetBool("yes")
-			if !yes {
-				ok, err := confirm(
-					fmt.Sprintf("Uninstall %s from %q?", strings.Join(dropped, ", "), args[0]),
-					"The extension is dropped from the database, and everything it created — its schema, types and tables — goes with it. This cannot be undone.",
-					"Yes, uninstall")
-				if err != nil {
-					return err
-				}
-				if !ok {
-					return nil
-				}
-			}
-		}
-
 		db, err := c.UpdateDatabase(context.Background(), existing.ID, req)
 		if err != nil {
 			return err
@@ -917,10 +883,9 @@ var dbUpdateCmd = &cobra.Command{
 			{"Display Name", db.DisplayName},
 			{"Engine", db.Engine},
 			{"Version", db.Version},
-			{"Extensions", strings.Join(db.Extensions, ", ")},
 			{"Status", renderStatus(db.Status)},
 		}))
-		fmt.Println(mutedStyle.Render("CNPG is reconciling the change; instance/version/extension changes roll the pods."))
+		fmt.Println(mutedStyle.Render("CNPG is reconciling the change; size and version changes roll the pods."))
 		return nil
 	},
 }
@@ -961,7 +926,6 @@ func init() {
 	dbCreateCmd.Flags().String("memory", "", "Memory request/limit per instance (e.g. 2Gi); default 512Mi")
 	dbCreateCmd.Flags().String("storage", "", "Persistent storage size (e.g. 20Gi); default 10Gi")
 	dbCreateCmd.Flags().Bool("pooler", false, "Enable a PgBouncer connection pooler, reached at an address of its own (db get shows it as Pool address)")
-	dbCreateCmd.Flags().StringSlice("extension", nil, "Curated Postgres extension to install, repeatable; name or name:schema (needs Postgres 18+)")
 
 	dbUpdateCmd.Flags().String("display-name", "", "New cosmetic label")
 	estimateFlag(dbUpdateCmd)
@@ -970,8 +934,6 @@ func init() {
 	dbUpdateCmd.Flags().String("storage", "", "New storage size (grow only, e.g. 20Gi)")
 	dbUpdateCmd.Flags().String("postgres-version", "", "New Postgres major version (forward only)")
 	dbUpdateCmd.Flags().Bool("pooler", false, "Enable/disable the PgBouncer pooler")
-	dbUpdateCmd.Flags().StringSlice("extension", nil, "Replace the installed extensions, repeatable; name or name:schema (empty uninstalls them)")
-	dbUpdateCmd.Flags().BoolP("yes", "y", false, "Skip the confirmation prompt when --extension uninstalls one")
 
 	dbDeleteCmd.Flags().BoolP("yes", "y", false, "Skip confirmation prompt")
 
@@ -1067,26 +1029,6 @@ func orDash(v string) string {
 	return v
 }
 
-// removedExtensions is what an update would uninstall: every extension the
-// database has that the new set no longer names. A request with no opinion
-// about extensions removes none.
-func removedExtensions(installed []string, req client.UpdateDatabaseRequest) []string {
-	if req.Extensions == nil {
-		return nil
-	}
-	keep := map[string]bool{}
-	for _, name := range *req.Extensions {
-		keep[name] = true
-	}
-	var dropped []string
-	for _, name := range installed {
-		if !keep[name] {
-			dropped = append(dropped, name)
-		}
-	}
-	return dropped
-}
-
 // dbDetailRows is what `db get` prints about a database. A problem is listed
 // straight under the status it explains: `degraded` alone says something is
 // wrong and not what, and the reason is on the same read.
@@ -1097,7 +1039,6 @@ func dbDetailRows(db *client.Database, addr string) [][]string {
 		{"Display Name", db.DisplayName},
 		{"Engine", db.Engine},
 		{"Version", db.Version},
-		{"Extensions", orDash(strings.Join(db.Extensions, ", "))},
 		{"Status", renderStatus(db.Status)},
 	}
 	for _, note := range problemNotes(db.Problems) {
