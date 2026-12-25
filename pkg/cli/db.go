@@ -714,8 +714,11 @@ func backupConfigChange(cmd *cobra.Command) (client.UpdateBackupConfigRequest, e
 	return config, nil
 }
 
-func validateRestoreFlags(external bool, target, pit string) error {
+func validateRestoreFlags(external bool, target, pit, database string) error {
 	if !external {
+		if database != "" {
+			return fmt.Errorf("--database names the database in the instance an external dump is restored into; it needs --external")
+		}
 		if target == "" {
 			return fmt.Errorf("--target is required")
 		}
@@ -738,7 +741,8 @@ var dbRestoreCmd = &cobra.Command{
 		target, _ := cmd.Flags().GetString("target")
 		pit, _ := cmd.Flags().GetString("point-in-time")
 		external, _ := cmd.Flags().GetBool("external")
-		if err := validateRestoreFlags(external, target, pit); err != nil {
+		database, _ := cmd.Flags().GetString("database")
+		if err := validateRestoreFlags(external, target, pit, database); err != nil {
 			return err
 		}
 
@@ -769,7 +773,7 @@ var dbRestoreCmd = &cobra.Command{
 			}
 			var run *client.BackupDestinationRun
 			var runErr error
-			action := func() { run, runErr = c.RestoreBackupDestination(context.Background(), id, object) }
+			action := func() { run, runErr = c.RestoreBackupDestination(context.Background(), id, database, object) }
 			if !isStructured(outputFormat) {
 				withSpinner("Starting external restore...", action)
 			} else {
@@ -940,7 +944,8 @@ func init() {
 	dbRestoreCmd.Flags().String("target", "", "Name for the restored database (not valid with --external)")
 	dbRestoreCmd.Flags().String("point-in-time", "", "Point-in-time to restore to (RFC3339; not valid with --external)")
 	dbRestoreCmd.Flags().Bool("external", false, "Overwrite this database from the external (BYOB) bucket — its current data is replaced")
-	dbRestoreCmd.Flags().String("from", "", "External backup object to restore (default: latest)")
+	dbRestoreCmd.Flags().String("from", "", "External backup object to restore, relative to the instance's directory (default: the database's latest)")
+	dbRestoreCmd.Flags().String("database", "", "Database in the instance to restore into, with --external (default: its only one)")
 	dbRestoreCmd.Flags().BoolP("yes", "y", false, "Skip the confirmation prompt on --external")
 
 	addBackupExternalFlag(dbBackupCreateCmd)

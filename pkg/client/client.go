@@ -2874,10 +2874,12 @@ func (c *Client) RunBackupDestination(ctx context.Context, dbID string) (*Backup
 	return &run, nil
 }
 
-// RestoreBackupDestination restores a database from a dump in the customer bucket
-// (pg_restore). object names the dump; empty restores the latest.
-func (c *Client) RestoreBackupDestination(ctx context.Context, dbID, object string) (*BackupDestinationRun, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/databases/"+dbID+"/backup-destination/restore", map[string]string{"object": object})
+// RestoreBackupDestination restores one database of an instance from a dump in
+// the customer bucket (pg_restore). database names it, empty meaning the
+// instance's only one; object names the dump, empty restoring that database's
+// latest.
+func (c *Client) RestoreBackupDestination(ctx context.Context, dbID, database, object string) (*BackupDestinationRun, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/databases/"+dbID+"/backup-destination/restore", map[string]string{"database": database, "object": object})
 	if err != nil {
 		return nil, err
 	}
