@@ -12,26 +12,26 @@ import (
 )
 
 var dbCmd = &cobra.Command{
-	Use:     "db",
-	Aliases: []string{"dbs", "database", "databases"},
-	Short:   "Manage databases",
+	Use:     "instance",
+	Aliases: []string{"instances"},
+	Short:   "Manage Postgres instances",
 }
 
-// resolveDatabaseID turns a user-supplied database reference (name or id) into a
-// database id. A UUID is returned as-is (and needs no project); a plain name is
-// looked up in the current project, where database names are unique.
-func resolveDatabaseID(c *client.Client, ref string) (string, error) {
+// resolveInstanceID turns a user-supplied instance reference (name or id) into a
+// instance id. A UUID is returned as-is (and needs no project); a plain name is
+// looked up in the current project, where instance names are unique.
+func resolveInstanceID(c *client.Client, ref string) (string, error) {
 	if ref == "" {
-		return "", fmt.Errorf("database name or id is required")
+		return "", fmt.Errorf("instance name or id is required")
 	}
 	if looksLikeUUID(ref) {
 		return ref, nil
 	}
 	project, err := requireProject()
 	if err != nil {
-		return "", fmt.Errorf("resolve database %q: %w", ref, err)
+		return "", fmt.Errorf("resolve instance %q: %w", ref, err)
 	}
-	dbs, err := c.ListDatabases(context.Background(), project)
+	dbs, err := c.ListInstances(context.Background(), project)
 	if err != nil {
 		return "", err
 	}
@@ -40,12 +40,12 @@ func resolveDatabaseID(c *client.Client, ref string) (string, error) {
 			return d.ID, nil
 		}
 	}
-	return "", notFoundf("database %q not found in project %q", ref, project)
+	return "", notFoundf("instance %q not found in project %q", ref, project)
 }
 
 var dbCreateCmd = &cobra.Command{
 	Use:   "create <name>",
-	Short: "Create a new PostgreSQL database",
+	Short: "Create a new PostgreSQL instance",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		projectID, err := requireProject()
@@ -63,7 +63,7 @@ var dbCreateCmd = &cobra.Command{
 		c := getClient()
 		if estimating(cmd) {
 			q, err := c.Quote(context.Background(), projectID, client.QuoteRequest{
-				Database: &client.QuoteDatabase{CPU: cpu, Memory: memory, Storage: storage, Pooler: pooler},
+				Instance: &client.QuoteInstance{CPU: cpu, Memory: memory, Storage: storage, Pooler: pooler},
 			})
 			if err != nil {
 				return err
@@ -71,10 +71,10 @@ var dbCreateCmd = &cobra.Command{
 			return printQuote(q)
 		}
 
-		var db *client.Database
+		var db *client.Instance
 		var createErr error
 		action := func() {
-			db, createErr = c.CreateDatabase(context.Background(), projectID, client.CreateDatabaseRequest{
+			db, createErr = c.CreateInstance(context.Background(), projectID, client.CreateInstanceRequest{
 				Name:        args[0],
 				DisplayName: displayName,
 				Engine:      "postgres",
@@ -87,7 +87,7 @@ var dbCreateCmd = &cobra.Command{
 		}
 
 		if !isStructured(outputFormat) {
-			withSpinner("Creating database...", action)
+			withSpinner("Creating instance...", action)
 		} else {
 			action()
 		}
@@ -109,21 +109,21 @@ var dbCreateCmd = &cobra.Command{
 		}
 		if len(db.Secrets) > 0 {
 			// The credential's home, one secret per value (ADR-296):
-			// referencing one from an app's env hands the app this database.
+			// referencing one from an app's env hands the app this instance.
 			pairs = append(pairs, []string{"Secrets", ownedSecretsRow(db.Secrets)})
 		}
 		if addr := dbAddress(db); addr != "" {
 			pairs = append(pairs, []string{"Address", addr})
 		}
-		fmt.Println(renderInfoBox("Database Created", pairs))
-		printDatabaseNextSteps(db)
+		fmt.Println(renderInfoBox("Instance Created", pairs))
+		printInstanceNextSteps(db)
 		return nil
 	},
 }
 
 var dbListCmd = &cobra.Command{
 	Use:     "list",
-	Short:   "List all databases in the current project",
+	Short:   "List all instances in the current project",
 	Aliases: []string{"ls"},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		projectID, err := requireProject()
@@ -132,7 +132,7 @@ var dbListCmd = &cobra.Command{
 		}
 
 		c := getClient()
-		dbs, err := c.ListDatabases(context.Background(), projectID)
+		dbs, err := c.ListInstances(context.Background(), projectID)
 		if err != nil {
 			return err
 		}
@@ -148,15 +148,15 @@ var dbListCmd = &cobra.Command{
 
 var dbGetCmd = &cobra.Command{
 	Use:   "get <name>",
-	Short: "Show database details",
+	Short: "Show instance details",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := getClient()
-		id, err := resolveDatabaseID(c, args[0])
+		id, err := resolveInstanceID(c, args[0])
 		if err != nil {
 			return err
 		}
-		db, err := c.GetDatabase(context.Background(), id)
+		db, err := c.GetInstance(context.Background(), id)
 		if err != nil {
 			return err
 		}
@@ -171,11 +171,11 @@ var dbGetCmd = &cobra.Command{
 			addr = mutedStyle.Render("not yet available")
 		}
 
-		fmt.Println(renderInfoBox("Database Details", dbDetailRows(db, addr)))
+		fmt.Println(renderInfoBox("Instance Details", dbDetailRows(db, addr)))
 		fmt.Println()
 
-		fmt.Println(mutedStyle.Render("  The password is not stored; get a live connection with: fpcloud db connect " + db.Name))
-		fmt.Println(mutedStyle.Render("  Reads can go to the replica at the read address; they may be stale, so never read your own write there."))
+		fmt.Println(mutedStyle.Render("  The password is not stored; get a live connection with: fpcloud instance connect " + db.Name))
+		fmt.Println(mutedStyle.Render("  Reads can go to the standby at the read address; they may be stale, so never read your own write there."))
 		return nil
 	},
 }
@@ -199,13 +199,13 @@ func renderReplicationLag(seconds *float64) string {
 
 var dbDeleteCmd = &cobra.Command{
 	Use:   "delete <name>",
-	Short: "Delete a database",
+	Short: "Delete an instance",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		yes, _ := cmd.Flags().GetBool("yes")
 		if !yes {
 			ok, err := confirm(
-				fmt.Sprintf("Delete database %q?", args[0]),
+				fmt.Sprintf("Delete instance %q?", args[0]),
 				"This action cannot be undone. All data will be lost.",
 				"Yes, delete")
 			if err != nil {
@@ -217,21 +217,21 @@ var dbDeleteCmd = &cobra.Command{
 		}
 
 		c := getClient()
-		id, err := resolveDatabaseID(c, args[0])
+		id, err := resolveInstanceID(c, args[0])
 		if err != nil {
 			return err
 		}
-		if _, err := c.DeleteDatabase(context.Background(), id); err != nil {
+		if _, err := c.DeleteInstance(context.Background(), id); err != nil {
 			return err
 		}
 
-		// The API accepts the delete and tears the database down behind it, as
-		// it does a project: the database is already out of every list and
+		// The API accepts the delete and tears the instance down behind it, as
+		// it does a project: the instance is already out of every list and
 		// refuses writes, and a create under its name is refused, saying so,
 		// until the teardown has finished.
 		fmt.Println(successBox.Render(
 			lipgloss.NewStyle().Bold(true).Foreground(colorSuccess).Render("✓") +
-				fmt.Sprintf(" Database %q is being deleted. Its name is free again once the teardown finishes.", args[0]),
+				fmt.Sprintf(" Instance %q is being deleted. Its name is free again once the teardown finishes.", args[0]),
 		))
 		return nil
 	},
@@ -239,21 +239,21 @@ var dbDeleteCmd = &cobra.Command{
 
 var dbRotatePasswordCmd = &cobra.Command{
 	Use:   "rotate-password <name>",
-	Short: "Issue the database a new password and roll every app onto it",
-	Long: `Rotate a database's password (fogpipe/cloud-workspace#297).
+	Short: "Issue the instance a new password and roll every app onto it",
+	Long: `Rotate an instance's password.
 
 A credential that cannot be rotated cannot be revoked: any copy of the
 password — Terraform state, a CI log, a screenshot — is valid for the life of
-the database. This issues a new one, in the order that makes it safe: the
+the instance. This issues a new one, in the order that makes it safe: the
 platform writes it where Postgres reads it and waits for the role to carry
 it, then rewrites the <name>-owner secret and rolls every app mounting it. An
 app holding a copy of the password in its own env keeps the old one and
-loses the database. The old password stops authenticating new
+loses the instance. The old password stops authenticating new
 connections the moment the new one is live; sessions already open keep
 running until they close.
 
 Nothing prints the new password: an app has it through the mounted secret,
-and ` + "`fpcloud db connect`" + ` reads a live credential whenever you need one
+and ` + "`fpcloud instance connect`" + ` reads a live credential whenever you need one
 (ADR-281). Anything outside the platform that held the old one — a local
 psql, another service — has stopped working, which is the point.`,
 	Args: cobra.ExactArgs(1),
@@ -261,7 +261,7 @@ psql, another service — has stopped working, which is the point.`,
 		yes, _ := cmd.Flags().GetBool("yes")
 		if !yes {
 			ok, err := confirm(
-				fmt.Sprintf("Rotate the password of database %q?", args[0]),
+				fmt.Sprintf("Rotate the password of instance %q?", args[0]),
 				"Every app in the project is rolled onto the new password. Anything else holding the old one stops authenticating.",
 				"Yes, rotate")
 			if err != nil {
@@ -273,11 +273,11 @@ psql, another service — has stopped working, which is the point.`,
 		}
 
 		c := getClient()
-		id, err := resolveDatabaseID(c, args[0])
+		id, err := resolveInstanceID(c, args[0])
 		if err != nil {
 			return err
 		}
-		db, err := c.RotateDatabasePassword(context.Background(), id)
+		db, err := c.RotateInstancePassword(context.Background(), id)
 		if err != nil {
 			return err
 		}
@@ -285,18 +285,18 @@ psql, another service — has stopped working, which is the point.`,
 			return renderData(db)
 		}
 		fmt.Println(renderInfoBox("Password Rotated", [][]string{
-			{"Database", db.Name},
+			{"Instance", db.Name},
 			{"Secrets", orDash(ownedSecretsRow(db.Secrets))},
 			{"Rolled", orDash(strings.Join(db.UsedBy, ", "))},
 		}))
-		printDatabaseNextSteps(db)
+		printInstanceNextSteps(db)
 		return nil
 	},
 }
 
 var dbBackupCmd = &cobra.Command{
 	Use:   "backup",
-	Short: "Manage database backups",
+	Short: "Manage instance backups",
 }
 
 var dbBackupCreateCmd = &cobra.Command{
@@ -308,7 +308,7 @@ var dbBackupCreateCmd = &cobra.Command{
 
 var dbBackupListCmd = &cobra.Command{
 	Use:     "list <name>",
-	Short:   "List backups for a database",
+	Short:   "List backups for an instance",
 	Aliases: []string{"ls"},
 	Args:    cobra.ExactArgs(1),
 	RunE:    runDBBackupList,
@@ -323,7 +323,7 @@ var dbBackupDeleteCmd = &cobra.Command{
 
 func runDBBackupList(cmd *cobra.Command, args []string) error {
 	c := getClient()
-	id, err := resolveDatabaseID(c, args[0])
+	id, err := resolveInstanceID(c, args[0])
 	if err != nil {
 		return err
 	}
@@ -342,7 +342,7 @@ func runDBBackupList(cmd *cobra.Command, args []string) error {
 
 func runDBBackupDelete(cmd *cobra.Command, args []string) error {
 	c := getClient()
-	id, err := resolveDatabaseID(c, args[0])
+	id, err := resolveInstanceID(c, args[0])
 	if err != nil {
 		return err
 	}
@@ -355,7 +355,7 @@ func runDBBackupDelete(cmd *cobra.Command, args []string) error {
 
 func runDBBackupCreate(cmd *cobra.Command, args []string) error {
 	c := getClient()
-	id, err := resolveDatabaseID(c, args[0])
+	id, err := resolveInstanceID(c, args[0])
 	if err != nil {
 		return err
 	}
@@ -386,7 +386,7 @@ func runDBBackupCreate(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	var backup *client.DatabaseBackup
+	var backup *client.InstanceBackup
 	var backupErr error
 	action := func() {
 		backup, backupErr = c.CreateBackup(context.Background(), id)
@@ -417,7 +417,7 @@ func runDBBackupCreate(cmd *cobra.Command, args []string) error {
 var dbBackupDestCmd = &cobra.Command{
 	Use:     "destination",
 	Aliases: []string{"dest"},
-	Short:   "Manage a database's external (bring-your-own-bucket) backup destination",
+	Short:   "Manage an instance's external (bring-your-own-bucket) backup destination",
 }
 
 var dbBackupDestSetCmd = &cobra.Command{
@@ -444,7 +444,7 @@ var dbBackupDestUnsetCmd = &cobra.Command{
 
 func runDBBackupDestSet(cmd *cobra.Command, args []string) error {
 	c := getClient()
-	id, err := resolveDatabaseID(c, args[0])
+	id, err := resolveInstanceID(c, args[0])
 	if err != nil {
 		return err
 	}
@@ -475,7 +475,7 @@ func runDBBackupDestSet(cmd *cobra.Command, args []string) error {
 
 func runDBBackupDestShow(cmd *cobra.Command, args []string) error {
 	c := getClient()
-	id, err := resolveDatabaseID(c, args[0])
+	id, err := resolveInstanceID(c, args[0])
 	if err != nil {
 		return err
 	}
@@ -492,7 +492,7 @@ func runDBBackupDestShow(cmd *cobra.Command, args []string) error {
 
 func runDBBackupDestUnset(cmd *cobra.Command, args []string) error {
 	c := getClient()
-	id, err := resolveDatabaseID(c, args[0])
+	id, err := resolveInstanceID(c, args[0])
 	if err != nil {
 		return err
 	}
@@ -515,7 +515,7 @@ func backupDestRows(d *client.BackupDestination) [][]string {
 		rows = append(rows, []string{"Prefix", d.Prefix})
 	}
 	if d.FlatLayout {
-		rows = append(rows, []string{"Flat Layout", "yes (no project/database nesting)"})
+		rows = append(rows, []string{"Flat Layout", "yes (no project/instance nesting)"})
 	}
 	if d.RoleARN != "" {
 		rows = append(rows, []string{"Role ARN", d.RoleARN})
@@ -582,20 +582,20 @@ var dbBackupConfigShowCmd = &cobra.Command{
 var dbBackupConfigSetCmd = &cobra.Command{
 	Use:   "set <name>",
 	Short: "Change the backup schedule or retention",
-	Long: `Change a database's backup configuration. A flag you leave out keeps its
+	Long: `Change an instance's backup configuration. A flag you leave out keeps its
 value, so setting the retention never touches the schedule. Setting a schedule
 turns scheduled backups on; an empty value restores the platform's default for
-that flag. "fpcloud db backup config show" prints what is set.`,
-	Example: `  fpcloud db backup config set mydb --schedule "0 3 * * 0"
-  fpcloud db backup config set mydb --retention 14d
-  fpcloud db backup config set mydb --disable`,
+that flag. "fpcloud instance backup config show" prints what is set.`,
+	Example: `  fpcloud instance backup config set mydb --schedule "0 3 * * 0"
+  fpcloud instance backup config set mydb --retention 14d
+  fpcloud instance backup config set mydb --disable`,
 	Args: cobra.ExactArgs(1),
 	RunE: runDBBackupConfigSet,
 }
 
 func runDBBackupConfigShow(cmd *cobra.Command, args []string) error {
 	c := getClient()
-	id, err := resolveDatabaseID(c, args[0])
+	id, err := resolveInstanceID(c, args[0])
 	if err != nil {
 		return err
 	}
@@ -646,7 +646,7 @@ func runDBBackupConfigShow(cmd *cobra.Command, args []string) error {
 	}
 	// The server's verdict, not a count re-derived here. A client that decides
 	// health from an empty list calls an old server, a dropped field and a
-	// working database all healthy (#896).
+	// working instance all healthy (#896).
 	health := lipgloss.NewStyle().Bold(true).Foreground(colorSuccess).Render("producing backups")
 	if !config.Healthy {
 		health = lipgloss.NewStyle().Bold(true).Foreground(colorDanger).Render(fmt.Sprintf("%d problem(s)", len(config.Problems)))
@@ -670,7 +670,7 @@ func runDBBackupConfigSet(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	c := getClient()
-	id, err := resolveDatabaseID(c, args[0])
+	id, err := resolveInstanceID(c, args[0])
 	if err != nil {
 		return err
 	}
@@ -725,7 +725,7 @@ func validateRestoreFlags(external bool, target, pit, database string) error {
 		return nil
 	}
 	if target != "" {
-		return fmt.Errorf("--external overwrites this database in place; it cannot restore into --target %q. Drop --external to restore into a new database from the platform's own backups", target)
+		return fmt.Errorf("--external overwrites this instance in place; it cannot restore into --target %q. Drop --external to restore into a new instance from the platform's own backups", target)
 	}
 	if pit != "" {
 		return fmt.Errorf("--external restores one dump from your bucket; it cannot restore to a point in time. Drop --external for point-in-time recovery, or name the dump with --from")
@@ -735,7 +735,7 @@ func validateRestoreFlags(external bool, target, pit, database string) error {
 
 var dbRestoreCmd = &cobra.Command{
 	Use:   "restore <name>",
-	Short: "Restore a database from backup",
+	Short: "Restore an instance from backup",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		target, _ := cmd.Flags().GetString("target")
@@ -747,7 +747,7 @@ var dbRestoreCmd = &cobra.Command{
 		}
 
 		c := getClient()
-		id, err := resolveDatabaseID(c, args[0])
+		id, err := resolveInstanceID(c, args[0])
 		if err != nil {
 			return err
 		}
@@ -761,8 +761,8 @@ var dbRestoreCmd = &cobra.Command{
 			yes, _ := cmd.Flags().GetBool("yes")
 			if !yes {
 				ok, err := confirm(
-					fmt.Sprintf("Overwrite database %q from the external bucket?", args[0]),
-					"The dump is restored over this database. Everything it holds now is replaced and cannot be recovered.",
+					fmt.Sprintf("Overwrite instance %q from the external bucket?", args[0]),
+					"The dump is restored over this instance. Everything it holds now is replaced and cannot be recovered.",
 					"Yes, overwrite")
 				if err != nil {
 					return err
@@ -793,17 +793,17 @@ var dbRestoreCmd = &cobra.Command{
 			return nil
 		}
 
-		var restored *client.Database
+		var restored *client.Instance
 		var restoreErr error
 		action := func() {
-			restored, restoreErr = c.RestoreDatabase(context.Background(), id, client.RestoreRequest{
+			restored, restoreErr = c.RestoreInstance(context.Background(), id, client.RestoreRequest{
 				PointInTime: pit,
 				TargetName:  target,
 			})
 		}
 
 		if !isStructured(outputFormat) {
-			withSpinner("Restoring database...", action)
+			withSpinner("Restoring instance...", action)
 		} else {
 			action()
 		}
@@ -815,33 +815,33 @@ var dbRestoreCmd = &cobra.Command{
 			return renderData(restored)
 		}
 
-		fmt.Println(renderInfoBox("Database Restored", [][]string{
+		fmt.Println(renderInfoBox("Instance Restored", [][]string{
 			{"ID", mutedStyle.Render(restored.ID)},
 			{"Name", restored.Name},
 			{"Status", renderStatus(restored.Status)},
 			{"Secrets", orDash(ownedSecretsRow(restored.Secrets))},
 		}))
-		printDatabaseNextSteps(restored)
+		printInstanceNextSteps(restored)
 		return nil
 	},
 }
 
 var dbUpdateCmd = &cobra.Command{
 	Use:   "update <name>",
-	Short: "Update a running database (cpu, memory, storage, version, pooler)",
+	Short: "Update a running instance (cpu, memory, storage, version, pooler)",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := getClient()
-		id, err := resolveDatabaseID(c, args[0])
+		id, err := resolveInstanceID(c, args[0])
 		if err != nil {
 			return err
 		}
-		existing, err := c.GetDatabase(context.Background(), id)
+		existing, err := c.GetInstance(context.Background(), id)
 		if err != nil {
 			return err
 		}
 
-		req := client.UpdateDatabaseRequest{}
+		req := client.UpdateInstanceRequest{}
 		req.DisplayName, _ = cmd.Flags().GetString("display-name")
 		req.CPU, _ = cmd.Flags().GetString("cpu")
 		req.Memory, _ = cmd.Flags().GetString("memory")
@@ -856,9 +856,9 @@ var dbUpdateCmd = &cobra.Command{
 			return fmt.Errorf("nothing to update: set at least one of --display-name --cpu --memory --storage --postgres-version --pooler")
 		}
 		if estimating(cmd) {
-			// What the database would run under after the change: the
+			// What the instance would run under after the change: the
 			// request's fields over the ones it keeps.
-			want := client.QuoteDatabase{
+			want := client.QuoteInstance{
 				CPU:     firstNonEmpty(req.CPU, existing.CPU),
 				Memory:  firstNonEmpty(req.Memory, existing.Memory),
 				Storage: firstNonEmpty(req.Storage, existing.Storage),
@@ -867,13 +867,13 @@ var dbUpdateCmd = &cobra.Command{
 			if req.Pooler != nil {
 				want.Pooler = *req.Pooler
 			}
-			q, err := c.Quote(context.Background(), existing.ProjectID, client.QuoteRequest{Database: &want})
+			q, err := c.Quote(context.Background(), existing.ProjectID, client.QuoteRequest{Instance: &want})
 			if err != nil {
 				return err
 			}
 			return printQuote(q)
 		}
-		db, err := c.UpdateDatabase(context.Background(), existing.ID, req)
+		db, err := c.UpdateInstance(context.Background(), existing.ID, req)
 		if err != nil {
 			return err
 		}
@@ -881,7 +881,7 @@ var dbUpdateCmd = &cobra.Command{
 		if isStructured(rootCmd.Flag("output").Value.String()) {
 			return renderData(db)
 		}
-		fmt.Println(renderInfoBox("Database Updated", [][]string{
+		fmt.Println(renderInfoBox("Instance Updated", [][]string{
 			{"ID", mutedStyle.Render(db.ID)},
 			{"Name", db.Name},
 			{"Display Name", db.DisplayName},
@@ -909,7 +909,7 @@ func addBackupDestSetFlags(cmd *cobra.Command) {
 	cmd.Flags().String("bucket", "", "Destination bucket name (required)")
 	cmd.Flags().String("region", "", "Bucket region (aws; s3 optional, e.g. 'auto' for R2)")
 	cmd.Flags().String("prefix", "", "Optional key prefix within the bucket")
-	cmd.Flags().Bool("flat-layout", false, "Skip the <project>/<database> nesting fpcloud adds after prefix (bucket root when prefix is also empty)")
+	cmd.Flags().Bool("flat-layout", false, "Skip the <project>/<instance> nesting fpcloud adds after prefix (bucket root when prefix is also empty)")
 	cmd.Flags().String("role-arn", "", "AWS IAM role ARN assumed via web identity (aws)")
 	cmd.Flags().String("wif-provider", "", "GCP workload-identity provider resource (gcp)")
 	cmd.Flags().String("service-account", "", "GCP target service-account email (gcp)")
@@ -922,14 +922,14 @@ func addBackupDestSetFlags(cmd *cobra.Command) {
 func init() {
 	// Empty, not a pinned major: the platform's current default is the server's
 	// to state, and a default baked in here silently overrode it — a CLI still
-	// sending 17 kept every new database off the version extensions need.
-	dbCreateCmd.Flags().String("version", "", "Database major version; empty = the platform's current default")
+	// sending 17 kept every new instance off the version extensions need.
+	dbCreateCmd.Flags().String("version", "", "Instance major version; empty = the platform's current default")
 	estimateFlag(dbCreateCmd)
 	dbCreateCmd.Flags().String("display-name", "", "Cosmetic label (defaults to the name)")
 	dbCreateCmd.Flags().String("cpu", "", "CPU request/limit per instance (e.g. 500m); default 250m")
 	dbCreateCmd.Flags().String("memory", "", "Memory request/limit per instance (e.g. 2Gi); default 512Mi")
 	dbCreateCmd.Flags().String("storage", "", "Persistent storage size (e.g. 20Gi); default 10Gi")
-	dbCreateCmd.Flags().Bool("pooler", false, "Enable a PgBouncer connection pooler, reached at an address of its own (db get shows it as Pool address)")
+	dbCreateCmd.Flags().Bool("pooler", false, "Enable a PgBouncer connection pooler, reached at an address of its own (instance get shows it as Pool address)")
 
 	dbUpdateCmd.Flags().String("display-name", "", "New cosmetic label")
 	estimateFlag(dbUpdateCmd)
@@ -941,9 +941,9 @@ func init() {
 
 	dbDeleteCmd.Flags().BoolP("yes", "y", false, "Skip confirmation prompt")
 
-	dbRestoreCmd.Flags().String("target", "", "Name for the restored database (not valid with --external)")
+	dbRestoreCmd.Flags().String("target", "", "Name for the restored instance (not valid with --external)")
 	dbRestoreCmd.Flags().String("point-in-time", "", "Point-in-time to restore to (RFC3339; not valid with --external)")
-	dbRestoreCmd.Flags().Bool("external", false, "Overwrite this database from the external (BYOB) bucket — its current data is replaced")
+	dbRestoreCmd.Flags().Bool("external", false, "Overwrite this instance from the external (BYOB) bucket — its current data is replaced")
 	dbRestoreCmd.Flags().String("from", "", "External backup object to restore, relative to the instance's directory (default: the database's latest)")
 	dbRestoreCmd.Flags().String("database", "", "Database in the instance to restore into, with --external (default: its only one)")
 	dbRestoreCmd.Flags().BoolP("yes", "y", false, "Skip the confirmation prompt on --external")
@@ -975,22 +975,22 @@ func flagBool(cmd *cobra.Command, name string) bool {
 	return v
 }
 
-// dbAddress renders a database's cluster-internal address. It is not reachable
-// from a workstation — `db connect` tunnels to it — but naming it is how an
+// dbAddress renders an instance's cluster-internal address. It is not reachable
+// from a workstation — `instance connect` tunnels to it — but naming it is how an
 // operator or an in-cluster consumer wires anything up by hand.
-// printDatabaseNextSteps follows the box of a create, restore or rotate with
-// the two things a person can do with a database, since the box carries no
+// printInstanceNextSteps follows the box of a create, restore or rotate with
+// the two things a person can do with an instance, since the box carries no
 // credential (ADR-281): hand it to an app by mounting the owner secret, or
 // connect to it through the tunnel, which mints a credential for the caller.
-func printDatabaseNextSteps(db *client.Database) {
+func printInstanceNextSteps(db *client.Instance) {
 	fmt.Println()
 	if url := db.Secrets["url"]; url != "" {
 		fmt.Println(mutedStyle.Render("  Hand it to an app:  fpcloud app env set <app> DATABASE_URL --from-secret " + url))
 	}
-	fmt.Println(mutedStyle.Render("  Connect yourself:   fpcloud db connect " + db.Name))
+	fmt.Println(mutedStyle.Render("  Connect yourself:   fpcloud instance connect " + db.Name))
 }
 
-func dbAddress(db *client.Database) string {
+func dbAddress(db *client.Instance) string {
 	if db.Host == "" {
 		return ""
 	}
@@ -1003,7 +1003,7 @@ func dbAddress(db *client.Database) string {
 // dbReadAddress renders the replica endpoint's address, on the same port as the
 // primary. Empty when the cluster could not be read, which orDash renders as a
 // dash rather than as an address that does not exist.
-func dbReadAddress(db *client.Database) string {
+func dbReadAddress(db *client.Instance) string {
 	if db.ReadHost == "" {
 		return ""
 	}
@@ -1015,7 +1015,7 @@ func dbReadAddress(db *client.Database) string {
 
 // dbPoolAddress renders the pooler's address, on the same port as the primary.
 // Empty while the pooler is off.
-func dbPoolAddress(db *client.Database) string {
+func dbPoolAddress(db *client.Instance) string {
 	if db.PoolHost == "" {
 		return ""
 	}
@@ -1034,10 +1034,10 @@ func orDash(v string) string {
 	return v
 }
 
-// dbDetailRows is what `db get` prints about a database. A problem is listed
+// dbDetailRows is what `instance get` prints about an instance. A problem is listed
 // straight under the status it explains: `degraded` alone says something is
 // wrong and not what, and the reason is on the same read.
-func dbDetailRows(db *client.Database, addr string) [][]string {
+func dbDetailRows(db *client.Instance, addr string) [][]string {
 	rows := [][]string{
 		{"ID", mutedStyle.Render(db.ID)},
 		{"Name", db.Name},
@@ -1062,7 +1062,7 @@ func dbDetailRows(db *client.Database, addr string) [][]string {
 		rows = append(rows, []string{"Pool address", pool})
 	}
 	return append(rows, [][]string{
-		{"Replica lag", renderReplicationLag(db.ReplicationLagSeconds)},
+		{"Standby lag", renderReplicationLag(db.ReplicationLagSeconds)},
 		{"Secrets", orDash(ownedSecretsRow(db.Secrets))},
 		{"Used by", orDash(strings.Join(db.UsedBy, ", "))},
 		{"Access", accessRows(db.Access)},

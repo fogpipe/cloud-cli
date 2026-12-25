@@ -327,8 +327,8 @@ var projectDeleteCmd = &cobra.Command{
 		if !yes {
 			ok, err := confirm(
 				fmt.Sprintf("Delete project %s?", label),
-				"Deletes its apps, databases, and its buckets INCLUDING every object in them\n"+
-					"(website files included), plus the backups of its databases.\n"+
+				"Deletes its apps, instances, and its buckets INCLUDING every object in them\n"+
+					"(website files included), plus the backups of its instances.\n"+
 					"This action cannot be undone.",
 				"Yes, delete")
 			if err != nil {
@@ -360,7 +360,7 @@ var projectMoveCmd = &cobra.Command{
 	Use:   "move <name>",
 	Short: "Re-home a project into its org-prefixed namespace",
 	Long: "Reconciles the project into <org-short-id>-<name> and redeploys its apps.\n" +
-		"Stateful data (databases, PVCs) is NOT migrated — back it up and restore\n" +
+		"Stateful data (instances, PVCs) is NOT migrated — back it up and restore\n" +
 		"separately, then re-run with --force.",
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {

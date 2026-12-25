@@ -118,15 +118,15 @@ type ChangelogQuery struct {
 	Before string `query:"before"`
 }
 
-type DatabaseConnectionQuery struct {
+type InstanceConnectionQuery struct {
 	ReadOnly bool `query:"read_only"`
 }
 
-type DatabaseTunnelQuery struct {
+type InstanceTunnelQuery struct {
 	Replica bool `query:"replica"`
 }
 
-type DatabaseAuditQuery struct {
+type InstanceAuditQuery struct {
 	Since string `query:"since"`
 	Until string `query:"until"`
 	Limit int    `query:"limit"`

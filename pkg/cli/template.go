@@ -19,8 +19,8 @@ var templateCmd = &cobra.Command{
 	Short:   "Deploy a self-hosted app from the catalog",
 	Long: `The catalog is a curated set of self-hosted apps — analytics, dashboards,
 chat, newsletters — each deployed in one command as an app, a managed
-database and a bucket the project then owns outright. Nothing stays behind:
-what a template makes is what "app create", "db create" and "bucket create"
+instance and a bucket the project then owns outright. Nothing stays behind:
+what a template makes is what "app create", "instance create" and "bucket create"
 make, resized, reconfigured and deleted through the same commands.
 
 An app remembers its template. When the catalog carries a newer version,
@@ -87,8 +87,8 @@ var templateGetCmd = &cobra.Command{
 		if p := t.Probes; p != nil && p.Startup != nil && p.Startup.FailureThreshold > 0 {
 			fmt.Printf("Startup:   up to %ds for the first boot before the probes count\n", p.Startup.FailureThreshold*cmp.Or(p.Startup.PeriodSeconds, 10))
 		}
-		if db := t.Needs.Database; db != nil {
-			fmt.Printf("Database:  %s %s, %s cpu, %s memory, %s storage, replica included\n", db.Engine, db.Version, db.CPU, db.Memory, db.Storage)
+		if db := t.Needs.Instance; db != nil {
+			fmt.Printf("Instance:  %s %s, %s cpu, %s memory, %s storage, standby included\n", db.Engine, db.Version, db.CPU, db.Memory, db.Storage)
 		}
 		fmt.Printf("Creates:   %s\n", templateNeeds(*t))
 		if book, prices := templateRates(cmd, c); book != "" {
@@ -120,7 +120,7 @@ var templateDeployCmd = &cobra.Command{
 	Use:   "deploy <template> --name <app>",
 	Short: "Deploy a catalog entry into the current project",
 	Long: `Deploy a catalog entry into the current project as an app named --name,
-with the managed database (<name>-db) and bucket (<name>) it needs, and
+with the managed instance (<name>-db) and bucket (<name>) it needs, and
 its first release named after the catalog version.
 
 Inputs the entry asks for are given with --input KEY=VALUE; "fpcloud
@@ -137,7 +137,7 @@ template get <template>" lists them.
 		}
 		name, _ := cmd.Flags().GetString("name")
 		if name == "" {
-			return fmt.Errorf("--name is required: the app's name, which also names its database (<name>-db) and bucket")
+			return fmt.Errorf("--name is required: the app's name, which also names its instance (<name>-db) and bucket")
 		}
 		rawInputs, _ := cmd.Flags().GetStringArray("input")
 		inputs := make(map[string]string, len(rawInputs))
@@ -186,8 +186,8 @@ template get <template>" lists them.
 // templateNeeds is what an entry creates beside its app, in words.
 func templateNeeds(t client.Template) string {
 	parts := []string{"app"}
-	if t.Needs.Database != nil {
-		parts = append(parts, "database")
+	if t.Needs.Instance != nil {
+		parts = append(parts, "instance")
 	}
 	if t.Needs.Bucket != nil {
 		parts = append(parts, "bucket")
@@ -272,11 +272,11 @@ func init() {
 }
 
 // createdBeside says what a template deploy made beside the app, as the
-// server named it: "database umami-db, bucket umami, secret umami-app-secret".
+// server named it: "instance umami-db, bucket umami, secret umami-app-secret".
 func createdBeside(c client.TemplateCreated) string {
 	var made []string
-	if c.Database != nil {
-		made = append(made, "database "+c.Database.Name)
+	if c.Instance != nil {
+		made = append(made, "instance "+c.Instance.Name)
 	}
 	if c.Bucket != nil {
 		made = append(made, "bucket "+c.Bucket.Name)

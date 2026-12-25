@@ -26,7 +26,7 @@ storage in bytes, instances and objects as counts, HTTP requests per hour.
 With --org-wide, ALLOWED is the organization's bound and COUNTED what that
 bound counts now, the number a create is refused by, with what it counts:
 "booked" on CPU, memory, storage and instances, which is what may run at once
-(every app at its max scale, every runner at its max runners, every database
+(every app at its max scale, every runner at its max runners, every instance
 at its instances); "stored" on object storage, the registry, backups and
 objects, as last measured; "written" on logs. A project shows BOOKED, its own
 part of what the bound counts, and says when its organization is at or near a
@@ -43,7 +43,7 @@ measured zero,
 and "-" is a figure the dimension does not have: backups reserve nothing
 ahead, a count has no use over time, and HTTP requests have no bound yet.
 NOT MEASURED names what a dimension reserves whose use is not read. A
-database's storage use is its data size. HTTP requests are what the edge
+instance's storage use is its data size. HTTP requests are what the edge
 served the scope's apps and websites, an hour's worth averaged over the hours
 the platform read.
 
@@ -291,7 +291,7 @@ func capacityShareRows(a client.CapacityAxis) ([]string, [][]string) {
 			// Measured on the project and no resource of it.
 			name = "(project)"
 		case r.Kind == "volume":
-			name = "(volumes no database owns)"
+			name = "(volumes no instance owns)"
 		}
 		reserved, used := "-", "-"
 		if a.Reserves {

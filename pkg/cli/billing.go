@@ -40,10 +40,10 @@ resource created since has no usage in it yet. Amounts are shown to the
 cent; the invoice rounds once per line and is the bill.
 
 --group-by takes up to one of project, resource and type (a resource is an app,
-database, job, runner or bucket) and up to one of hour, day and month. Grouping
+instance, job, runner or bucket) and up to one of hour, day and month. Grouping
 by type shows quantities and rates, one row per rate that applied.
 
---resource narrows the read to one app, database, job, runner or bucket by its
+--resource narrows the read to one app, instance, job, runner or bucket by its
 name or id, found among the resources that cost something in the period, so a
 deleted one still answers. A name two resources share is refused with each
 one's id. With the default grouping it is that resource by
@@ -508,7 +508,7 @@ By default this shows YOUR rates: an org can be billed against a rate card other
 than the published one, and its invoices use that card rather than the price
 page. ` + "`--published`" + ` shows the public list instead, which needs no account and no
 billing role — a price is a published fact, and you have to be able to cost a
-database before running one.
+instance before running one.
 
 The book is printed with the rates. The two are one fact: the same usage totals
 differently under a different card, so a rate quoted without its book cannot be
@@ -575,7 +575,7 @@ after its month was invoiced is billed on the next invoice, on a line whose
 MONTH is the month it was used in.
 
 A line is one project's usage of one meter, which is the bill's grain. To see
-which app or database the money went to, --by reads the same usage the invoice
+which app or instance the money went to, --by reads the same usage the invoice
 billed by project, resource and type, any of them combined into one table,
 the way billing cost does for a window; late usage from an earlier month is
 in it, under its own month with --by month.
@@ -1707,7 +1707,7 @@ func init() {
 	billingCostCmd.Flags().String("from", "", "Start of the period: RFC3339 timestamp, or an offset like 30d/12h; given together with --to (default: the month so far)")
 	billingCostCmd.Flags().String("to", "", "End of the period: RFC3339 timestamp, or an offset like 1d; given together with --from")
 	billingCostCmd.Flags().String("group-by", "", "Any of project, resource, type, combined, and one of hour, day, month (default type)")
-	billingCostCmd.Flags().String("resource", "", "One app, database, job, runner or bucket, by name or id")
+	billingCostCmd.Flags().String("resource", "", "One app, instance, job, runner or bucket, by name or id")
 	billingInvoicesCmd.Flags().String("by", "", "Read one invoice's usage by any of project, resource, type, combined, and/or month, day, hour")
 	billingInvoicesCmd.Flags().String("pdf", "", "Write one invoice as a PDF statement to this file")
 	billingInvoicesCmd.Flags().String("credit-note", "", "With --pdf, write this credit note of the invoice instead, by its number or id")

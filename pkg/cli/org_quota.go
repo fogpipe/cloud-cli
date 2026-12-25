@@ -41,7 +41,7 @@ Only an owner of the organization may ask. An organization holds one open
 request per dimension: asking again while one is open shows that one and sends
 nothing new. A request closes when the bound is changed, or after seven days.
 
-  fpcloud org quota request memory --to 32Gi --note "a second database"
+  fpcloud org quota request memory --to 32Gi --note "a second instance"
   fpcloud org quota request cpu --to 16`,
 	Args: cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {

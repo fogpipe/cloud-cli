@@ -69,7 +69,7 @@ func exitCode(err error) int {
 	if errors.As(err, &urlErr) {
 		return exitUnavailable
 	}
-	// A streaming session (app exec, db connect) that the far end dropped.
+	// A streaming session (app exec, instance connect) that the far end dropped.
 	var closeErr *websocket.CloseError
 	if errors.As(err, &closeErr) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return exitUnavailable

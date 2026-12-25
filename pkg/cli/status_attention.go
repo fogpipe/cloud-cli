@@ -30,7 +30,7 @@ const (
 )
 
 // kindOrder is the order kinds take within one rank.
-var kindOrder = map[string]int{"app": 0, "database": 1, "domain": 2, "job": 3, "runner": 4}
+var kindOrder = map[string]int{"app": 0, "instance": 1, "domain": 2, "job": 3, "runner": 4}
 
 // collapseAt is how many resources of one kind sharing one reason become a
 // single line, so a fault across a fleet reads as one fault.
@@ -40,12 +40,12 @@ const collapseAt = 3
 // was not looked at, in the order the console shows it.
 func attentionRows(s *client.ProjectStatus) []attentionRow {
 	var rows []attentionRow
-	names := map[string]map[string]string{"app": {}, "database": {}, "job": {}}
+	names := map[string]map[string]string{"app": {}, "instance": {}, "job": {}}
 	for _, a := range s.Apps {
 		names["app"][a.ID] = a.Name
 	}
-	for _, d := range s.Databases {
-		names["database"][d.ID] = d.Name
+	for _, d := range s.Instances {
+		names["instance"][d.ID] = d.Name
 	}
 	for _, j := range s.Jobs {
 		names["job"][j.ID] = j.Name
@@ -72,8 +72,8 @@ func attentionRows(s *client.ProjectStatus) []attentionRow {
 	for _, a := range s.Apps {
 		add("app", a.Name, a.Problems)
 	}
-	for _, d := range s.Databases {
-		add("database", d.Name, d.Problems)
+	for _, d := range s.Instances {
+		add("instance", d.Name, d.Problems)
 	}
 	for _, d := range s.Domains {
 		add("domain", d.Domain, d.Problems)
@@ -205,7 +205,7 @@ func checkedSummary(s *client.ProjectStatus) string {
 		}
 	}
 	count(len(s.Apps), "app", "apps")
-	count(len(s.Databases), "database", "databases")
+	count(len(s.Instances), "instance", "instances")
 	count(len(s.Jobs), "job", "jobs")
 	count(len(s.Domains), "host", "hosts")
 	if s.Runner != nil {

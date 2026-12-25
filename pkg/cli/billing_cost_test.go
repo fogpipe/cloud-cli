@@ -60,7 +60,7 @@ func TestCostRowsShowTheGroupingAskedFor(t *testing.T) {
 			{ProjectName: "shop", ResourceID: "a1", ResourceName: "api", Kind: "app", PeriodStart: &day, Amount: "1.234999"},
 			{ProjectName: "shop", Kind: "registry", PeriodStart: &day, Amount: "0.005"},
 			{ProjectName: "shop", ResourceID: "a0", ResourceName: "api", Kind: "app", ResourceDeleted: true, PeriodStart: &day, Amount: "1"},
-			{ProjectName: "old", ProjectDeleted: true, ResourceID: "d0", ResourceName: "db", Kind: "database", ResourceDeleted: true, PeriodStart: &day, Amount: "1"},
+			{ProjectName: "old", ProjectDeleted: true, ResourceID: "d0", ResourceName: "db", Kind: "instance", ResourceDeleted: true, PeriodStart: &day, Amount: "1"},
 			{ProjectName: "shop", PeriodStart: &day, Amount: "0.5"},
 		},
 	}
@@ -77,7 +77,7 @@ func TestCostRowsShowTheGroupingAskedFor(t *testing.T) {
 	if want := []string{"2026-10-03", "shop", "api (deleted)", "app", "1.00"}; !reflect.DeepEqual(rows[2], want) {
 		t.Errorf("row 2 = %v, want %v", rows[2], want)
 	}
-	if want := []string{"2026-10-03", "old (deleted)", "db (deleted)", "database", "1.00"}; !reflect.DeepEqual(rows[3], want) {
+	if want := []string{"2026-10-03", "old (deleted)", "db (deleted)", "instance", "1.00"}; !reflect.DeepEqual(rows[3], want) {
 		t.Errorf("row 3 = %v, want %v", rows[3], want)
 	}
 	if want := []string{"2026-10-03", "shop", "(project)", "unattributed", "0.50"}; !reflect.DeepEqual(rows[4], want) {
@@ -105,8 +105,8 @@ func TestCostRowsShowTheGroupingAskedFor(t *testing.T) {
 func TestCostResourceIDResolvesANameFromTheRecord(t *testing.T) {
 	report := &client.CostReport{Currency: "EUR", Rows: []client.CostRow{
 		{ProjectName: "shop", ResourceID: "a1", Kind: "app", ResourceName: "web", Amount: "1"},
-		{ProjectName: "shop", ResourceID: "d1", Kind: "database", ResourceName: "db", Amount: "1.3904"},
-		{ProjectName: "shop", ResourceID: "d0", Kind: "database", ResourceName: "db", ResourceDeleted: true, Amount: "0.001"},
+		{ProjectName: "shop", ResourceID: "d1", Kind: "instance", ResourceName: "db", Amount: "1.3904"},
+		{ProjectName: "shop", ResourceID: "d0", Kind: "instance", ResourceName: "db", ResourceDeleted: true, Amount: "0.001"},
 		{ProjectName: "blog", ResourceID: "a2", Kind: "app", ResourceName: "web", Amount: "1"},
 		{ProjectName: "shop", Amount: "1"},
 	}}
@@ -131,7 +131,7 @@ func TestCostResourceIDResolvesANameFromTheRecord(t *testing.T) {
 	if err == nil {
 		t.Fatal("a name one project holds twice resolved; want a refusal")
 	}
-	for _, want := range []string{"d1  db, database in shop, 1.39 EUR", "d0  db (deleted), database in shop, 0.00 EUR"} {
+	for _, want := range []string{"d1  db, instance in shop, 1.39 EUR", "d0  db (deleted), instance in shop, 0.00 EUR"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("refusal %q does not say %q", err, want)
 		}
@@ -146,8 +146,8 @@ func TestCostResourceIDResolvesANameFromTheRecord(t *testing.T) {
 // of the same name is told apart by "(deleted)" alone.
 func TestCostRowsTellDeletedTwinsApart(t *testing.T) {
 	r := &client.CostReport{GroupBy: []string{"project", "resource"}, Rows: []client.CostRow{
-		{ProjectID: "p1", ProjectName: "shop", ResourceID: "aaaaaaaa-1111", ResourceName: "maindb", ResourceDeleted: true, Kind: "database", Amount: "1"},
-		{ProjectID: "p1", ProjectName: "shop", ResourceID: "bbbbbbbb-2222", ResourceName: "maindb", ResourceDeleted: true, Kind: "database", Amount: "1"},
+		{ProjectID: "p1", ProjectName: "shop", ResourceID: "aaaaaaaa-1111", ResourceName: "maindb", ResourceDeleted: true, Kind: "instance", Amount: "1"},
+		{ProjectID: "p1", ProjectName: "shop", ResourceID: "bbbbbbbb-2222", ResourceName: "maindb", ResourceDeleted: true, Kind: "instance", Amount: "1"},
 		{ProjectID: "p1", ProjectName: "shop", ResourceID: "cccccccc-3333", ResourceName: "web", ResourceDeleted: true, Kind: "app", Amount: "1"},
 		{ProjectID: "p1", ProjectName: "shop", ResourceID: "dddddddd-4444", ResourceName: "web", Kind: "app", Amount: "1"},
 		{ProjectID: "eeeeeeee-5555", ProjectName: "old", ProjectDeleted: true, ResourceID: "r5", ResourceName: "api", ResourceDeleted: true, Kind: "app", Amount: "1"},

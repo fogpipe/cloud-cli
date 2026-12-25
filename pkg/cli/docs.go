@@ -24,7 +24,7 @@ type docEntry struct {
 
 var docsCmd = &cobra.Command{
 	Use:   "docs [topic]",
-	Short: "Platform guides (quickstart, deploys, databases, storage, ...)",
+	Short: "Platform guides (quickstart, deploys, instances, storage, ...)",
 	Long: `Task-level guides for the platform, read from the platform host — the same
 pool served at /llms.txt, so a doc fix reaches you without upgrading the CLI.
 

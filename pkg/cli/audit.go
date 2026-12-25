@@ -82,9 +82,9 @@ var auditLogCmd = &cobra.Command{
 // answers who opened a session, and the database answers what they ran inside
 // it (ADR-163).
 var auditStatementsCmd = &cobra.Command{
-	Use:   "statements <database>",
-	Short: "Show what people ran through a database's tunnels",
-	Long: `Show the statements run through ` + "`fpcloud db connect`" + ` on a database, with the
+	Use:   "statements <instance>",
+	Short: "Show what people ran through an instance's tunnels",
+	Long: `Show the statements run through ` + "`fpcloud instance connect`" + ` on an instance, with the
 person who ran each one.
 
 The database records them itself, under the name of the session role the
@@ -107,13 +107,13 @@ they did for that window.`,
 		limit, _ := cmd.Flags().GetInt("limit")
 
 		c := getClient()
-		id, err := resolveDatabaseID(c, args[0])
+		id, err := resolveInstanceID(c, args[0])
 		if err != nil {
 			return err
 		}
-		var entries []client.DatabaseAuditEntry
+		var entries []client.InstanceAuditEntry
 		withSpinner("Reading audit records...", func() {
-			entries, err = c.DatabaseAuditLog(cmd.Context(), id, since, until, limit)
+			entries, err = c.InstanceAuditLog(cmd.Context(), id, since, until, limit)
 		})
 		if err != nil {
 			return err

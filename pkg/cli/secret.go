@@ -31,8 +31,8 @@ is read back only by asking for it, and every such read is audited.
   fpcloud secret list
   fpcloud secret access stripe-key
 
-A database's owner credential is a secret too, <db>-owner, created with the
-database, so referencing it is how an app is handed the database:
+An instance's owner credential is a secret too, <db>-owner, created with the
+instance, so referencing it is how an app is handed the instance:
 
   fpcloud app env set web DATABASE_URL --from-secret mydb-owner
 
@@ -304,13 +304,13 @@ func secretDisplayName(sec *client.Secret) string {
 	return sec.Name
 }
 
-// secretOwner is who manages the secret and which value of theirs it holds
-// (ADR-296): "database (password)", "bucket (access_key_id)".
+// secretOwner is who manages the secret and which value of theirs it holds:
+// "instance (password)", "bucket (access_key_id)".
 func secretOwner(sec *client.Secret) string {
 	var owner string
 	switch {
-	case sec.OwnerDatabaseID != "":
-		owner = "database"
+	case sec.OwnerInstanceID != "":
+		owner = "instance"
 	case sec.OwnerBucketID != "":
 		owner = "bucket"
 	case sec.OwnerAppID != "":

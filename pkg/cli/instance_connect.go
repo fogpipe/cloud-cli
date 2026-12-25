@@ -20,12 +20,12 @@ import (
 var dbConnectCmd = &cobra.Command{
 	Use:     "connect <name>",
 	Aliases: []string{"proxy"},
-	Short:   "Open a temporary local tunnel to a database and print its connection URL",
-	Long: "Opens a tunnel to the database's Postgres primary (databases are\n" +
+	Short:   "Open a temporary local tunnel to an instance and print its connection URL",
+	Long: "Opens a tunnel to the instance's Postgres primary (instances are\n" +
 		"cluster-internal, never internet-exposed) and prints a postgres:// URL on\n" +
 		"127.0.0.1 with the live credentials, ready for psql, pg_dump, or any client.\n" +
 		"The tunnel rides the API server itself (ADR-045) and needs only the same\n" +
-		"database permission `db connection` already requires.\n" +
+		"`instance.connect` permission every connection already requires.\n" +
 		"Stays open until Ctrl-C; each local connection (e.g. `pg_dump -j N`'s N\n" +
 		"parallel workers) gets its own independent tunnel.\n\n" +
 		"The URL says sslmode=verify-full and means it: the tunnel serves a\n" +
@@ -40,13 +40,13 @@ var dbConnectCmd = &cobra.Command{
 		"write or drop any of it, for a session opened to look rather than to\n" +
 		"change. It covers tables you create later too. The default stays\n" +
 		"writable, because this is the documented path for migrations and psql.\n\n" +
-		"--replica connects to the database's replica rather than its primary,\n" +
+		"--replica connects to the instance's standby rather than its primary,\n" +
 		"so a heavy read does not compete with the traffic serving your writes.\n" +
 		"READS THERE CAN BE STALE: replication is asynchronous, so a row you just\n" +
 		"wrote may not have arrived, and reading your own write can miss.\n\n" +
 		"The two flags are different questions and compose. --read-only is what\n" +
 		"the session may DO and still answers from the primary, so it sees\n" +
-		"everything committed; --replica is WHICH INSTANCE answers, and trades\n" +
+		"everything committed; --replica is WHICH SERVER answers, and trades\n" +
 		"that guarantee for taking load off the primary.",
 	Args: cobra.ExactArgs(1),
 	RunE: runDBConnect,
@@ -57,15 +57,15 @@ func runDBConnect(cmd *cobra.Command, args []string) error {
 	localPort, _ := cmd.Flags().GetInt("port")
 
 	c := getClient()
-	id, err := resolveDatabaseID(c, args[0])
+	id, err := resolveInstanceID(c, args[0])
 	if err != nil {
 		return err
 	}
 	readOnly, _ := cmd.Flags().GetBool("read-only")
 	replica, _ := cmd.Flags().GetBool("replica")
-	get := c.GetDatabaseConnection
+	get := c.GetInstanceConnection
 	if readOnly {
-		get = c.GetReadOnlyDatabaseConnection
+		get = c.GetReadOnlyInstanceConnection
 	}
 	conn, err := get(ctx, id)
 	if err != nil {
@@ -103,8 +103,8 @@ func runDBConnect(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	} else {
-		fmt.Println(renderInfoBox("Database Tunnel", [][]string{
-			{"Database", args[0]},
+		fmt.Println(renderInfoBox("Instance Tunnel", [][]string{
+			{"Instance", args[0]},
 			{"Local port", fmt.Sprintf("%d", local)},
 			{"CA", tunnelCert.caPath},
 			{"URL", lipgloss.NewStyle().Bold(true).Foreground(colorInfo).Render(localURL.String())},
@@ -215,7 +215,7 @@ func relayLocal(local net.Conn, ws *websocket.Conn) {
 func init() {
 	dbConnectCmd.Flags().Int("port", 0, "Local port to listen on (default: a random free port)")
 	dbConnectCmd.Flags().Bool("read-only", false, "Mint a credential that can read but not write")
-	dbConnectCmd.Flags().Bool("replica", false, "Connect to the replica instead of the primary; reads may be stale")
+	dbConnectCmd.Flags().Bool("replica", false, "Connect to the standby instead of the primary; reads may be stale")
 	dbCmd.AddCommand(dbConnectCmd)
 }
 
@@ -230,7 +230,7 @@ func init() {
 // (fogpipe/cloud-workspace#770). Channel binding cannot cross a relay that
 // re-terminates TLS, and the URL says so rather than leaving it to the client
 // to find out.
-func tunnelURL(conn *client.DatabaseConnection, port int, caPath string) url.URL {
+func tunnelURL(conn *client.InstanceConnection, port int, caPath string) url.URL {
 	return url.URL{
 		Scheme:   "postgres",
 		User:     url.UserPassword(conn.Username, conn.Password),

@@ -20,24 +20,24 @@ import (
 var dbSubscriptionCmd = &cobra.Command{
 	Use:     "subscription",
 	Aliases: []string{"subscriptions", "sub"},
-	Short:   "Replicate into a managed database from an external Postgres",
-	Long: `Subscribe a managed database to a publication on another Postgres, so
+	Short:   "Replicate into a managed instance from an external Postgres",
+	Long: `Subscribe a managed instance to a publication on another Postgres, so
 moving onto fpcloud costs a connection switch instead of a full dump and
 restore.
 
-Schema is not replicated. Load the schema into the managed database first
-(pg_dump --schema-only | psql through ` + "`fpcloud db connect`" + `), then
-subscribe for the data — a subscription against an empty database connects and
+Schema is not replicated. Load the schema into the managed instance first
+(pg_dump --schema-only | psql through ` + "`fpcloud instance connect`" + `), then
+subscribe for the data — a subscription against an empty instance connects and
 moves nothing, which looks like a broken feature and is a missing step.`,
 }
 
 var dbSubscribeCmd = &cobra.Command{
-	Use:   "create <database>",
-	Short: "Subscribe a database to a publication on an external source",
+	Use:   "create <instance>",
+	Short: "Subscribe an instance to a publication on an external source",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := getClient()
-		id, err := resolveDatabaseID(c, args[0])
+		id, err := resolveInstanceID(c, args[0])
 		if err != nil {
 			return err
 		}
@@ -54,19 +54,19 @@ var dbSubscribeCmd = &cobra.Command{
 		}
 		fmt.Println(renderInfoBox("Subscription "+sub.Name, subscriptionRows(sub)))
 		fmt.Println()
-		fmt.Println(mutedStyle.Render("  The initial copy runs in the background. Watch it with: fpcloud db subscription show " + args[0] + " " + sub.Name))
+		fmt.Println(mutedStyle.Render("  The initial copy runs in the background. Watch it with: fpcloud instance subscription show " + args[0] + " " + sub.Name))
 		return nil
 	},
 }
 
 var dbSubscriptionListCmd = &cobra.Command{
-	Use:     "list <database>",
+	Use:     "list <instance>",
 	Aliases: []string{"ls"},
-	Short:   "List a database's subscriptions and what they are doing",
+	Short:   "List an instance's subscriptions and what they are doing",
 	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := getClient()
-		id, err := resolveDatabaseID(c, args[0])
+		id, err := resolveInstanceID(c, args[0])
 		if err != nil {
 			return err
 		}
@@ -90,12 +90,12 @@ var dbSubscriptionListCmd = &cobra.Command{
 }
 
 var dbSubscriptionShowCmd = &cobra.Command{
-	Use:   "show <database> <name>",
+	Use:   "show <instance> <name>",
 	Short: "Show one subscription and the health its subscriber reports",
 	Args:  cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := getClient()
-		id, err := resolveDatabaseID(c, args[0])
+		id, err := resolveInstanceID(c, args[0])
 		if err != nil {
 			return err
 		}
@@ -112,7 +112,7 @@ var dbSubscriptionShowCmd = &cobra.Command{
 }
 
 var dbUnsubscribeCmd = &cobra.Command{
-	Use:     "delete <database> <name>",
+	Use:     "delete <instance> <name>",
 	Aliases: []string{"rm"},
 	Short:   "Drop a subscription",
 	Args:    cobra.ExactArgs(2),
@@ -129,7 +129,7 @@ var dbUnsubscribeCmd = &cobra.Command{
 			}
 		}
 		c := getClient()
-		id, err := resolveDatabaseID(c, args[0])
+		id, err := resolveInstanceID(c, args[0])
 		if err != nil {
 			return err
 		}

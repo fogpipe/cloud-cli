@@ -13,7 +13,7 @@ import (
 func TestRestoreBackupDestinationNamesTheDatabase(t *testing.T) {
 	var body map[string]string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/databases/d1/backup-destination/restore" {
+		if r.Method != http.MethodPost || r.URL.Path != "/api/v1/instances/d1/backup-destination/restore" {
 			t.Errorf("request = %s %s", r.Method, r.URL.Path)
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {

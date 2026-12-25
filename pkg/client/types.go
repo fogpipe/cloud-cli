@@ -154,14 +154,14 @@ type CostRow struct {
 	// used, under the name it last had, and a live one may have taken that
 	// name since; these are what tell the two apart.
 	ProjectDeleted bool `json:"project_deleted,omitempty"`
-	// Set when grouped by resource: the app, database, job, runner or bucket
+	// Set when grouped by resource: the app, instance, job, runner or bucket
 	// the usage was measured on, by its newest name. Empty for usage measured
 	// on no resource of the project.
 	ResourceID      string `json:"resource_id,omitempty"`
 	ResourceName    string `json:"resource_name,omitempty"`
 	ResourceDeleted bool   `json:"resource_deleted,omitempty"`
 	// Kind is set when grouped by resource: what the usage was measured on.
-	// app, database, job, runner or bucket for a row naming that resource;
+	// app, instance, job, runner or bucket for a row naming that resource;
 	// registry, backups or volume for what is measured on the project itself;
 	// empty for usage measured on nothing it could be attributed to.
 	Kind string `json:"kind,omitempty"`
@@ -204,7 +204,7 @@ type CapacityReport struct {
 // Allowed is the organization's bound on this axis, at organization scope
 // only. Counted is what the bound counts now, the number a create is refused
 // by, and Counts says what that is: "booked", what may run at once (every app
-// at its max scale, every runner at its max runners, every database at its
+// at its max scale, every runner at its max runners, every instance at its
 // instances); "stored", what was last measured held; "written", the newest
 // hour's log rate. At organization scope Counted is the organization's; at
 // project scope it is the project's own part, on a booked axis only, since the
@@ -278,7 +278,7 @@ type CapacityAxis struct {
 	// books, each row is what its holder books and nothing else.
 	Rows []CapacityRow `json:"rows"`
 	// Unmeasured names the kinds of resource whose reservation is on this axis
-	// and whose use it does not read (runner, job, database, volume).
+	// and whose use it does not read (runner, job, instance, volume).
 	Unmeasured []string `json:"unmeasured,omitempty"`
 }
 
@@ -352,12 +352,12 @@ type CapacityPoint struct {
 // CapacityRow is one project or resource on an axis: what it books now, and
 // what it reserved and used averaged over the window.
 type CapacityRow struct {
-	// Kind is project, app, database, job, runner or bucket. At project scope a
+	// Kind is project, app, instance, job, runner or bucket. At project scope a
 	// row of kind project is what was measured on no resource of the project:
 	// its registry share, its backups, a volume no resource owns. Two kinds
 	// carry a booking and nothing else, and have no ID: workload, a Deployment
 	// the platform did not render, named by Name; and volume, the volumes no
-	// database owns.
+	// instance owns.
 	Kind string `json:"kind"`
 	ID   string `json:"id,omitempty"`
 	Name string `json:"name,omitempty"`
@@ -435,10 +435,10 @@ type QuoteRequest struct {
 	// App is an app at its limits between min_scale and max_scale; an unset
 	// field takes the platform default, as a create does.
 	App *ScaleRequest `json:"app,omitempty"`
-	// Database is a managed database at its size; the platform's instance
+	// Instance is a managed instance at its size; the platform's instance
 	// count, each instance's backup agent and the pooler's own pod are priced
 	// in, since every one is metered.
-	Database *QuoteDatabase `json:"database,omitempty"`
+	Instance *QuoteInstance `json:"instance,omitempty"`
 	// Runner is the project's runner at its size and max_runners; the quote
 	// runs from nothing (no job running) to every runner busy.
 	Runner *QuoteRunner `json:"runner,omitempty"`
@@ -454,8 +454,8 @@ type QuoteRequest struct {
 // bucket is billed only on what it stores.
 type QuoteBucket struct{}
 
-// QuoteDatabase is the sizing half of CreateDatabaseRequest.
-type QuoteDatabase struct {
+// QuoteInstance is the sizing half of CreateInstanceRequest.
+type QuoteInstance struct {
 	CPU     string `json:"cpu,omitempty"`
 	Memory  string `json:"memory,omitempty"`
 	Storage string `json:"storage,omitempty"`
@@ -504,7 +504,7 @@ type Quote struct {
 	// Unpriced names every resource type here that the book has no rate for.
 	Unpriced []string `json:"unpriced"`
 	// Accrues is what the spec will be billed for on measured bytes as they
-	// grow, which no size in the request can predict (a database's backups, an
+	// grow, which no size in the request can predict (an instance's backups, an
 	// app's logs, what a bucket stores), each at its rate.
 	Accrues []QuoteAccrual `json:"accrues"`
 	// NotBilled names what the platform meters or serves for this kind and
@@ -619,7 +619,7 @@ type CardRemoval struct {
 
 // CardRemovalResource is one resource that costs money while it exists.
 type CardRemovalResource struct {
-	// Kind is app, database, bucket, runner or job.
+	// Kind is app, instance, bucket, runner or job.
 	Kind        string `json:"kind"`
 	ID          string `json:"id"`
 	Name        string `json:"name"`
@@ -1440,49 +1440,49 @@ type AppCVEList struct {
 	CVEs []RegistryCVE `json:"cves"`
 }
 
-// Database represents a managed database instance.
-type Database struct {
+// Instance represents a managed Postgres instance.
+type Instance struct {
 	ID          string `json:"id"`
 	ProjectID   string `json:"project_id"`
 	Name        string `json:"name"`
 	DisplayName string `json:"display_name"`
 	Engine      string `json:"engine"`
 	Version     string `json:"version"`
-	// Status is `provisioning` until the database is ready for the first time,
+	// Status is `provisioning` until the instance is ready for the first time,
 	// then `running`; `degraded` once the platform has not been managing it for
 	// longer than a switchover or a restart takes (it may still be serving, and
 	// Problems says why); `unknown` when it has been ready and its state could
-	// not be read by this request, which says nothing about the database;
-	// `deleting` once a delete was accepted. A database that has never been
-	// ready is never `unknown`. A create that cannot stand the database up
+	// not be read by this request, which says nothing about the instance;
+	// `deleting` once a delete was accepted. An instance that has never been
+	// ready is never `unknown`. A create that cannot stand the instance up
 	// answers with an error and leaves none.
 	Status string `json:"status"`
-	// Problems says why a database is not as it should be. Always present, and
+	// Problems says why an instance is not as it should be. Always present, and
 	// empty when nothing is wrong.
 	Problems []StatusProblem `json:"problems"`
-	// Host/Port are where the database's primary is reached on the cluster
-	// network: an address of the database's own, named after it, which stays
-	// the same for the database's whole life. No credential rides on this
+	// Host/Port are where the instance's primary is reached on the cluster
+	// network: an address of the instance's own, named after it, which stays
+	// the same for the instance's whole life. No credential rides on this
 	// type: the owner credential lives in the project secret named by Secret
 	// below, which an app mounts, and a person reads a live one with
-	// `fpcloud db connect`.
+	// `fpcloud instance connect`.
 	Host string `json:"host"`
-	// ReadHost is where the same database's REPLICAS are reached, on the same
+	// ReadHost is where the same instance's REPLICAS are reached, on the same
 	// Port and with the same credential — a replica is not a second identity.
-	// Every managed database has one: its replica is included.
+	// Every managed instance has one: its replica is included.
 	//
 	// READS HERE CAN BE STALE: replication is asynchronous, so a row committed
 	// on the primary a moment ago may not have arrived, and a
 	// read-your-own-write can miss. Send anything that must see everything
-	// committed so far to Host. DatabaseConnection.ReadHost carries the long
+	// committed so far to Host. InstanceConnection.ReadHost carries the long
 	// form of this, including why it is orthogonal to a read-only credential.
 	//
-	// Beside Host rather than only on DatabaseConnection so that a Terraform
+	// Beside Host rather than only on InstanceConnection so that a Terraform
 	// config can wire it into an app; deriving it downstream would have the
 	// platform deriving one of its own addresses in three places
 	// (fogpipe/cloud-workspace#862).
 	ReadHost string `json:"read_host,omitempty"`
-	// PoolHost is where the database's pooler is reached, PgBouncer in front
+	// PoolHost is where the instance's pooler is reached, PgBouncer in front
 	// of the primary, on the same Port and with the same credential. Empty
 	// while the pooler is off. It pools per transaction, so a session that
 	// needs prepared statements, LISTEN or an advisory lock uses Host.
@@ -1490,11 +1490,11 @@ type Database struct {
 	Port     int32  `json:"port"`
 	Pooler   bool   `json:"pooler"`
 	// BackupsDisabled records a deliberate opt-out from the default-on backup
-	// schedule every new database gets (fogpipe/cloud-workspace#82). Set by
+	// schedule every new instance gets. Set by
 	// disabling backups in the backup config, cleared by enabling them.
 	BackupsDisabled bool `json:"backups_disabled"`
-	// CPU/Memory/Storage are the size the database is running at and are what
-	// UpdateDatabaseRequest changes. Its replica runs at the same size and is
+	// CPU/Memory/Storage are the size the instance is running at and are what
+	// UpdateInstanceRequest changes. Its replica runs at the same size and is
 	// included. All three are read from the live cluster rather than from a
 	// stored copy, so they report what is actually running, and all three are
 	// empty when the cluster cannot be reached.
@@ -1510,14 +1510,14 @@ type Database struct {
 	// is a replica that is caught up, and a platform that cannot measure must
 	// not render as one that measured nothing wrong.
 	ReplicationLagSeconds *float64 `json:"replication_lag_seconds,omitempty"`
-	// Secrets names the project secrets holding this database's credential, by
+	// Secrets names the project secrets holding this instance's credential, by
 	// part (ADR-296): "url" is <name>-owner, the owner role's connection URL;
-	// "password" is <name>-owner-password. Created with the database,
+	// "password" is <name>-owner-password. Created with the instance,
 	// rewritten together by rotate-password, deleted with it. Reference one
-	// from an app's env to hand the app the database.
+	// from an app's env to hand the app the instance.
 	Secrets map[string]string `json:"secrets,omitempty"`
 	// UsedBy is the apps whose env references one of them — the reference is
-	// the bind, so this is "which apps use this database".
+	// the bind, so this is "which apps use this instance".
 	UsedBy    []string  `json:"used_by,omitempty"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -1534,11 +1534,11 @@ type Database struct {
 	CallerPermissions []string `json:"caller_permissions,omitempty"`
 }
 
-// DatabaseConnection is a database's live connection info (GET
-// /databases/{id}/connection): a credential and the hosts the database is
+// InstanceConnection is an instance's live connection info (GET
+// /instances/{id}/connection): a credential and the hosts the instance is
 // reached at inside the cluster. From outside it, a tunnel reaches it
-// (`fpcloud db connect`).
-type DatabaseConnection struct {
+// (`fpcloud instance connect`).
+type InstanceConnection struct {
 	ProjectID string `json:"project_id"`
 	Namespace string `json:"namespace"`
 	Host      string `json:"host"`
@@ -1547,8 +1547,8 @@ type DatabaseConnection struct {
 	Username  string `json:"username"`
 	Password  string `json:"password"`
 	URL       string `json:"url"`
-	// ReadHost/ReadURL are where the same database's REPLICAS are reached,
-	// which every managed database has: its replica is included.
+	// ReadHost/ReadURL are where the same instance's REPLICAS are reached,
+	// which every managed instance has: its replica is included.
 	// Writes are refused there — Postgres answers `cannot execute INSERT in a
 	// read-only transaction` — and the credential is the same one; a replica
 	// is not a second identity.
@@ -1565,14 +1565,14 @@ type DatabaseConnection struct {
 	// (fogpipe/cloud-workspace#300).
 	ReadHost string `json:"read_host,omitempty"`
 	ReadURL  string `json:"read_url,omitempty"`
-	// PoolHost/PoolURL are where the database's pooler is reached, absent
+	// PoolHost/PoolURL are where the instance's pooler is reached, absent
 	// while the pooler is off.
 	PoolHost string `json:"pool_host,omitempty"`
 	PoolURL  string `json:"pool_url,omitempty"`
 }
 
-// CreateDatabaseRequest is the request body for creating a database.
-type CreateDatabaseRequest struct {
+// CreateInstanceRequest is the request body for creating an instance.
+type CreateInstanceRequest struct {
 	Name        string `json:"name"`
 	DisplayName string `json:"display_name,omitempty"`
 	Engine      string `json:"engine"`
@@ -1583,9 +1583,9 @@ type CreateDatabaseRequest struct {
 	Pooler      bool   `json:"pooler,omitempty"`
 }
 
-// UpdateDatabaseRequest is the request body for reconciling a database's spec.
+// UpdateInstanceRequest is the request body for reconciling an instance's spec.
 // Empty strings and nil pointers mean "leave unchanged".
-type UpdateDatabaseRequest struct {
+type UpdateInstanceRequest struct {
 	DisplayName string `json:"display_name,omitempty"`
 	CPU         string `json:"cpu,omitempty"`
 	Memory      string `json:"memory,omitempty"`
@@ -2018,8 +2018,8 @@ type UpdateConfigResponse struct {
 // (ADR-243, ADR-287). The value is carried by the value read alone (ADR-289)
 // and reaches an app through an env entry referencing it
 // (AppConfig.SecretRef), as the variable or as a file (ADR-284 §7). A project
-// secret owned by a database holds one part of that database's credential
-// (its URL or its password), rotated with `db rotate-password`; one owned by
+// secret owned by an instance holds one part of that instance's credential
+// (its URL or its password), rotated with `instance rotate-password`; one owned by
 // a bucket holds its key id or its secret key (ADR-296). An organization
 // secret is referenced as "org/<name>" by an app in any of the
 // organization's projects.
@@ -2031,14 +2031,14 @@ type Secret struct {
 	ProjectID       string `json:"project_id,omitempty"`
 	OrganizationID  string `json:"organization_id,omitempty"`
 	Name            string `json:"name"`
-	OwnerDatabaseID string `json:"owner_database_id,omitempty"`
+	OwnerInstanceID string `json:"owner_instance_id,omitempty"`
 	OwnerBucketID   string `json:"owner_bucket_id,omitempty"`
 	// OwnerAppID is set on a secret a template generated for the app
 	// (ADR-297): it is deleted with the app, and the tenant still reads and
 	// rotates it.
 	OwnerAppID string `json:"owner_app_id,omitempty"`
-	// Part is which of its owner's credential values an owned secret holds
-	// (ADR-296): "url" or "password" for a database, "access_key_id" or
+	// Part is which of its owner's credential values an owned secret holds:
+	// "url" or "password" for an instance, "access_key_id" or
 	// "secret_access_key" for a bucket. Empty on a tenant's own secret.
 	Part string `json:"part,omitempty"`
 	// UsedBy is the apps whose env references the secret; the reference is the
@@ -2200,10 +2200,10 @@ type AppWebhook struct {
 	LastErrorAt *string `json:"last_error_at,omitempty"`
 }
 
-// DatabaseAuditEntry is one statement a person ran through a database tunnel,
-// recorded by the database itself and attributed to the fpcloud identity behind
+// InstanceAuditEntry is one statement a person ran through an instance tunnel,
+// recorded by the instance itself and attributed to the fpcloud identity behind
 // the session (ADR-163).
-type DatabaseAuditEntry struct {
+type InstanceAuditEntry struct {
 	At        time.Time `json:"at"`
 	Role      string    `json:"role"`
 	Actor     string    `json:"actor,omitempty"`
@@ -2365,11 +2365,11 @@ type ServiceAccountKey struct {
 // IAMBinding is a role held by a member on a target: an organization, a
 // project, or a resource in a project. The role is one of the catalogue's
 // (ListRoles): a scope role such as owner, editor or viewer, or a fine role
-// such as database.user, held on its resource or on a scope. A member may
+// such as instance.user, held on its resource or on a scope. A member may
 // hold several roles on one target, each its own binding.
 type IAMBinding struct {
 	ID           string `json:"id"`
-	ResourceType string `json:"resource_type"` // organization, project, app, database, bucket, secret
+	ResourceType string `json:"resource_type"` // organization, project, app, instance, bucket, secret
 	ResourceID   string `json:"resource_id"`
 	ResourceName string `json:"resource_name"` // what the id names, filled by the server on every read; empty once the resource is gone
 	// Resource is `<kind>/<id>` when the binding is held on a resource rather
@@ -2379,7 +2379,7 @@ type IAMBinding struct {
 	// the project and is managed on the organization.
 	Inherited bool `json:"inherited,omitempty"`
 	// HeldOn says, in a resource's Access, where a binding that reaches the
-	// resource is held: "resource", "owner" (the database or bucket a secret
+	// resource is held: "resource", "owner" (the instance or bucket a secret
 	// is the credential of), "project" or "organization". Only a binding held
 	// on the resource is revoked there.
 	HeldOn     string `json:"held_on,omitempty"`
@@ -2399,7 +2399,7 @@ type RoleCatalog struct {
 }
 
 // Role is one catalogue role: its name, what it carries, and where a binding
-// of it may be held (organization, project, app, database, bucket, secret).
+// of it may be held (organization, project, app, instance, bucket, secret).
 type Role struct {
 	Name        string   `json:"name"`
 	Description string   `json:"description"`
@@ -2455,8 +2455,8 @@ type OrgMemberHolding struct {
 	Project   string `json:"project,omitempty"`
 }
 
-// DatabaseBackup represents a backup of a managed database.
-type DatabaseBackup struct {
+// InstanceBackup represents a backup of a managed instance.
+type InstanceBackup struct {
 	Name      string `json:"name"`
 	Type      string `json:"type"`
 	Status    string `json:"status"`
@@ -2465,7 +2465,7 @@ type DatabaseBackup struct {
 	StoppedAt string `json:"stopped_at,omitempty"`
 }
 
-// BackupConfig represents the backup configuration for a database, plus what the
+// BackupConfig represents the backup configuration for an instance, plus what the
 // cluster has actually done with it (Problems).
 type BackupConfig struct {
 	Enabled                  bool   `json:"enabled"`
@@ -2483,15 +2483,15 @@ type BackupConfig struct {
 	Archiving bool `json:"archiving"`
 	// Healthy is the verdict, stated rather than inferred. It used to be derived
 	// client-side from len(Problems)==0, which meant an old server, a dropped
-	// key and a working database were the same bytes to a monitor (#896).
+	// key and a working instance were the same bytes to a monitor (#896).
 	Healthy bool `json:"healthy"`
-	// Problems are the reasons this database's backups are not producing restore
+	// Problems are the reasons this instance's backups are not producing restore
 	// points, derived from live cluster state on every read. Always serialised —
 	// `[]` when there are none — so absence never has to be read as health.
 	Problems []BackupProblem `json:"problems"`
 }
 
-// BackupProblem is one reason a database's backups are not producing restore
+// BackupProblem is one reason an instance's backups are not producing restore
 // points: a backup wedged mid-run ("backup-stuck"), a newest attempt that failed
 // ("backup-failing"), a schedule the operator stopped firing
 // ("schedule-overdue"), or one whose cluster is gone ("schedule-orphaned").
@@ -2502,7 +2502,7 @@ type BackupProblem struct {
 	Since  string `json:"since,omitempty"`
 }
 
-// SetBackupDestinationRequest is what configures a database's external backup
+// SetBackupDestinationRequest is what configures an instance's external backup
 // target. It is a separate type from BackupDestination on purpose: that one is
 // the server's answer and carries fields the server owns (`enabled`, the last
 // run), which a write neither sets nor is allowed to send.
@@ -2511,7 +2511,7 @@ type SetBackupDestinationRequest struct {
 	Bucket          string `json:"bucket"`
 	Region          string `json:"region,omitempty"`
 	Prefix          string `json:"prefix,omitempty"`
-	FlatLayout      bool   `json:"flat_layout,omitempty"` // skip the <project>/<database> nesting under prefix
+	FlatLayout      bool   `json:"flat_layout,omitempty"` // skip the <project>/<instance> nesting under prefix
 	RoleARN         string `json:"role_arn,omitempty"`
 	WIFProvider     string `json:"wif_provider,omitempty"`
 	ServiceAccount  string `json:"service_account,omitempty"`
@@ -2522,8 +2522,8 @@ type SetBackupDestinationRequest struct {
 	Schedule        string `json:"schedule,omitempty"`
 }
 
-// UpdateBackupConfigRequest is a change to a database's backup configuration:
-// a nil field keeps the value the database has, so setting the retention never
+// UpdateBackupConfigRequest is a change to an instance's backup configuration:
+// a nil field keeps the value the instance has, so setting the retention never
 // rewrites the schedule. Setting a schedule turns scheduled backups on; an
 // empty Schedule or Retention restores the platform's default for it. Separate
 // from BackupConfig for the same reason as every other change type: the read
@@ -2535,8 +2535,8 @@ type UpdateBackupConfigRequest struct {
 	Retention *string `json:"retention,omitempty"`
 }
 
-// BackupDestination is an opt-in, per-database external backup target (issue #130,
-// #394): the customer's own bucket the database backs up directly to. Two auth
+// BackupDestination is an opt-in, per-instance external backup target (issue #130,
+// #394): the customer's own bucket the instance backs up directly to. Two auth
 // models — keyless via OIDC federation (provider "aws" RoleARN, "gcp" WIFProvider
 // + ServiceAccount), or a static S3 key (provider "s3": Endpoint + AccessKeyID +
 // SecretAccessKey) for any S3-compatible store (Cloudflare R2, Backblaze B2,
@@ -2547,7 +2547,7 @@ type BackupDestination struct {
 	Bucket          string `json:"bucket"`
 	Region          string `json:"region,omitempty"`
 	Prefix          string `json:"prefix,omitempty"`
-	FlatLayout      bool   `json:"flat_layout,omitempty"` // skip the <project>/<database> nesting under prefix
+	FlatLayout      bool   `json:"flat_layout,omitempty"` // skip the <project>/<instance> nesting under prefix
 	RoleARN         string `json:"role_arn,omitempty"`
 	WIFProvider     string `json:"wif_provider,omitempty"`
 	ServiceAccount  string `json:"service_account,omitempty"`
@@ -2562,7 +2562,7 @@ type BackupDestination struct {
 	Subject         string `json:"subject,omitempty"`
 	// Restore is what the platform has proved about this destination's dumps
 	// (ADR-160): the drill restores the latest scheduled dump into its scratch
-	// copy on the database's turn. Nil for an on-demand destination, which is
+	// copy on the instance's turn. Nil for an on-demand destination, which is
 	// not enrolled.
 	Restore *DestinationRestore `json:"restore,omitempty"`
 }
@@ -2583,7 +2583,7 @@ type BackupDestinationRun struct {
 	Subject string `json:"subject"`
 }
 
-// RestoreRequest is the request body for restoring a database from backup.
+// RestoreRequest is the request body for restoring an instance from backup.
 type RestoreRequest struct {
 	PointInTime string `json:"point_in_time,omitempty"`
 	TargetName  string `json:"target_name"`
@@ -2617,7 +2617,7 @@ type SetIAMBindingRequest struct {
 	MemberType string `json:"member_type"`
 	Member     string `json:"member"`
 	// Resource hands a resource in the scope to the member instead of
-	// granting a role on the scope: `<kind>/<id>`, a database, bucket or
+	// granting a role on the scope: `<kind>/<id>`, an instance, bucket or
 	// secret of the project, or an organization's own secret.
 	Resource string `json:"resource,omitempty"`
 }
@@ -3178,7 +3178,7 @@ type GitHubConnectStart struct {
 type ProjectStatus struct {
 	Project   StatusProject    `json:"project"`
 	Apps      []AppStatus      `json:"apps"`
-	Databases []DatabaseStatus `json:"databases"`
+	Instances []InstanceStatus `json:"instances"`
 	Jobs      []JobStatus      `json:"jobs"`
 	Domains   []DomainStatus   `json:"domains"`
 	Buckets   []BucketStatus   `json:"buckets"`
@@ -3375,7 +3375,7 @@ type ConfigCount struct {
 }
 
 // Load is a resource's measured use over Window, per replica — an app's pods
-// or a database's instances; the limit is per pod, so the average and the
+// or an instance's primary and standby; the limit is per pod, so the average and the
 // peak are too.
 //
 // Step is the resolution the window was read at: a minute up to a day, read
@@ -3488,15 +3488,15 @@ type RolloutStatus struct {
 	Reason    string `json:"reason"`
 }
 
-// DatabaseStatus is one managed database and the state of its restore points.
-type DatabaseStatus struct {
+// InstanceStatus is one managed instance and the state of its restore points.
+type InstanceStatus struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Engine  string `json:"engine"`
 	Version string `json:"version"`
 	Status  string `json:"status"`
 	Pooler  bool   `json:"pooler"`
-	// Load is what the database's instances actually used over the window
+	// Load is what the instance's primary and standby actually used over the window
 	// the caller asked for, as for an app.
 	Load     *Load           `json:"load,omitempty"`
 	Problems []StatusProblem `json:"problems,omitempty"`
@@ -3585,13 +3585,13 @@ type RunnerStatus struct {
 	WaitingJobs *int `json:"waiting_jobs,omitempty"`
 }
 
-// DatabaseSubscription is a managed database subscribing to a publication on
+// InstanceSubscription is a managed instance subscribing to a publication on
 // somebody else's Postgres — the near-zero-downtime way onto the platform
 // (ADR-172). Schema is not replicated, so the subscriber must already have the
 // tables: a migration is schema first, then this.
 type DatabaseSubscription struct {
 	Name        string `json:"name"`
-	DatabaseID  string `json:"database_id"`
+	InstanceID  string `json:"instance_id"`
 	Publication string `json:"publication"`
 	// PublicationDBName is the database the publication lives in on the source,
 	// when that is not the one the connection names.
@@ -3609,7 +3609,7 @@ type DatabaseSubscription struct {
 	CreatedAt time.Time                  `json:"created_at"`
 }
 
-// DatabaseSubscriptionSource is where a subscription reads from. The password
+// InstanceSubscriptionSource is where a subscription reads from. The password
 // is not here and never is: it is given once, on the request that declares the
 // subscription, and lives only in the Secret the platform writes for it.
 type DatabaseSubscriptionSource struct {
@@ -3634,7 +3634,7 @@ const (
 	SubscriptionUnknown = "unknown"
 )
 
-// DatabaseSubscriptionHealth is read from `pg_stat_subscription` and
+// InstanceSubscriptionHealth is read from `pg_stat_subscription` and
 // `pg_stat_subscription_stats` on the subscriber itself.
 type DatabaseSubscriptionHealth struct {
 	State string `json:"state"`
@@ -3652,8 +3652,8 @@ type DatabaseSubscriptionHealth struct {
 	SyncErrors    *int64     `json:"sync_errors,omitempty"`
 }
 
-// CreateDatabaseSubscriptionRequest declares a subscription on a managed
-// database.
+// CreateInstanceSubscriptionRequest declares a subscription on a managed
+// instance.
 //
 // Password is write-only: it is sent here, written into a Secret the platform
 // owns and names, and never returned by any read. The platform stores no copy.
@@ -3674,7 +3674,7 @@ type CreateDatabaseSubscriptionRequest struct {
 }
 
 // Template is one entry of the curated app catalog (ADR-235): a self-hosted
-// app deployed in one click as an app, a managed database and a bucket the
+// app deployed in one click as an app, a managed instance and a bucket the
 // tenant then owns outright. Image is the platform's mirror of Upstream, the
 // reference the app is created with; Version is its tag and the release name
 // of every deploy made from it.
@@ -3694,7 +3694,7 @@ type Template struct {
 	Inputs    []TemplateInput   `json:"inputs"`
 	Needs     TemplateNeeds     `json:"needs"`
 	Reserved  map[string]string `json:"reserved"`              // what the deployment holds while it runs, per hour, by metered resource type in that type's billing unit (cores, GiB): the most it is billed an hour; bucket and backup storage are billed by use and absent
-	Floor     map[string]string `json:"floor"`                 // the least the deployment is billed an hour while it runs, keyed as Reserved: CPU on apps and databases at a tenth of its reservation while CPU is billed on use, every other type at its reservation
+	Floor     map[string]string `json:"floor"`                 // the least the deployment is billed an hour while it runs, keyed as Reserved: CPU on apps and instances at a tenth of its reservation while CPU is billed on use, every other type at its reservation
 	RunAsUser *int64            `json:"run_as_user,omitempty"` // the uid the app is created to run as, pinned non-root, where the image itself declares no user; absent when the image's own user is what runs
 	Probes    *ProbeOverrides   `json:"probes,omitempty"`      // the probes the app is created with
 	Notes     string            `json:"notes"`                 // what a person does after the deploy: the first sign-in, a setting the app only takes in its own UI
@@ -3724,16 +3724,16 @@ type TemplateInput struct {
 	Default  string `json:"default"`
 }
 
-// TemplateNeeds is what a template creates beside its app: a managed database
+// TemplateNeeds is what a template creates beside its app: a managed instance
 // and a bucket, whose connection values are seeded into the app's env.
 type TemplateNeeds struct {
-	Database *TemplateDatabase `json:"database,omitempty"`
+	Instance *TemplateInstance `json:"instance,omitempty"`
 	Bucket   *TemplateBucket   `json:"bucket,omitempty"`
 }
 
-// TemplateDatabase is the managed Postgres a template needs, and the size it
+// TemplateInstance is the managed Postgres a template needs, and the size it
 // is created at. Its replica runs at the same size and is included.
-type TemplateDatabase struct {
+type TemplateInstance struct {
 	Engine  string `json:"engine"`
 	Version string `json:"version"`
 	CPU     string `json:"cpu"`
@@ -3747,7 +3747,7 @@ type TemplateBucket struct {
 }
 
 // InstantiateTemplateRequest deploys a template into a project: Name is the
-// app's name (the database is <name>-db and the bucket <name>), Inputs answers
+// app's name (the instance is <name>-db and the bucket <name>), Inputs answers
 // the template's inputs by key.
 type InstantiateTemplateRequest struct {
 	Name   string            `json:"name"`
@@ -3763,10 +3763,10 @@ type TemplateDeployment struct {
 }
 
 // TemplateCreated names what a template deploy made beside the app: a
-// database and a bucket when the entry needs them, and the secrets it
+// instance and a bucket when the entry needs them, and the secrets it
 // generated, which belong to the app.
 type TemplateCreated struct {
-	Database *CreatedResource  `json:"database,omitempty"`
+	Instance *CreatedResource  `json:"instance,omitempty"`
 	Bucket   *CreatedResource  `json:"bucket,omitempty"`
 	Secrets  []CreatedResource `json:"secrets"`
 }

@@ -23,11 +23,11 @@ func TestValidateRestoreFlags(t *testing.T) {
 		require.NoError(t, validateRestoreFlags(true, "", "", ""))
 	})
 
-	t.Run("external into a named database", func(t *testing.T) {
+	t.Run("external into a named instance", func(t *testing.T) {
 		require.NoError(t, validateRestoreFlags(true, "", "", "vikunja"))
 	})
 
-	t.Run("a database without external is refused", func(t *testing.T) {
+	t.Run("an instance without external is refused", func(t *testing.T) {
 		err := validateRestoreFlags(false, "mydb-recovered", "", "vikunja")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "--external")

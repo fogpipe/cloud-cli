@@ -37,7 +37,7 @@ var rootCmd = &cobra.Command{
 	Short: "Fogpipe CLI",
 	Long: lipgloss.NewStyle().Bold(true).Foreground(colorPrimary).Render("fpcloud") +
 		" — Fogpipe Platform CLI\n\n" +
-		"Deploy apps, manage databases, and configure domains\non European infrastructure.",
+		"Deploy apps, manage instances, and configure domains\non European infrastructure.",
 	Version:      version,
 	SilenceUsage: true,
 	// Validate the output format, then warn (to stderr) when a newer version is

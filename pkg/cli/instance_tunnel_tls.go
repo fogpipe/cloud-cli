@@ -27,7 +27,7 @@ import (
 // and mean it. The API verifies the primary on its side of the tunnel with
 // the cluster's CA, which it can read.
 
-// tunnelTLS is the certificate one `db connect` serves on its local port, and
+// tunnelTLS is the certificate one `instance connect` serves on its local port, and
 // the file its CA is written to for the printed URL.
 type tunnelTLS struct {
 	config *tls.Config
@@ -45,7 +45,7 @@ func mintTunnelTLS(port int) (*tunnelTLS, error) {
 	notBefore := time.Now().Add(-5 * time.Minute)
 	caTmpl := &x509.Certificate{
 		SerialNumber:          big.NewInt(1),
-		Subject:               pkix.Name{CommonName: "fpcloud db connect"},
+		Subject:               pkix.Name{CommonName: "fpcloud instance connect"},
 		NotBefore:             notBefore,
 		NotAfter:              notBefore.Add(48 * time.Hour),
 		IsCA:                  true,

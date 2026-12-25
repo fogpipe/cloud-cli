@@ -163,7 +163,7 @@ func completeDatabases(cmd *cobra.Command, args []string, toComplete string) ([]
 	}
 	ctx, cancel := compCtx()
 	defer cancel()
-	dbs, err := getClient().ListDatabases(ctx, project)
+	dbs, err := getClient().ListInstances(ctx, project)
 	if err != nil {
 		return nil, noFile
 	}

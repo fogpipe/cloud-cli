@@ -1,7 +1,7 @@
 # fpcloud
 
 The command-line interface for [Fogpipe Cloud](https://cloud.fogpipe.com) — deploy
-apps, manage databases, attach domains, and serve object storage.
+apps, manage Postgres instances, attach domains, and serve object storage.
 
 ## Install
 
@@ -103,7 +103,7 @@ The API this speaks to is published: `openapi.yaml`, `/docs` and `/llms.txt` on
 your platform host.
 
 Read rather than contributed to: the source is here so you can audit what holds
-your identity, mints your tokens and tunnels to your database. There is no
+your identity, mints your tokens and tunnels to your instance. There is no
 contribution process, and issues here are not a support channel.
 
 ## Licensing
