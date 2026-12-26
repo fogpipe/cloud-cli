@@ -58,6 +58,7 @@ var dbCreateCmd = &cobra.Command{
 		memory, _ := cmd.Flags().GetString("memory")
 		storage, _ := cmd.Flags().GetString("storage")
 		pooler, _ := cmd.Flags().GetBool("pooler")
+		database, _ := cmd.Flags().GetString("database")
 
 		outputFormat := rootCmd.Flag("output").Value.String()
 		c := getClient()
@@ -76,6 +77,7 @@ var dbCreateCmd = &cobra.Command{
 		action := func() {
 			db, createErr = c.CreateInstance(context.Background(), projectID, client.CreateInstanceRequest{
 				Name:        args[0],
+				Database:    database,
 				DisplayName: displayName,
 				Engine:      "postgres",
 				Version:     version,
@@ -102,6 +104,7 @@ var dbCreateCmd = &cobra.Command{
 		pairs := [][]string{
 			{"ID", mutedStyle.Render(db.ID)},
 			{"Name", db.Name},
+			{"Database", db.Database},
 			{"Display Name", db.DisplayName},
 			{"Engine", db.Engine},
 			{"Version", db.Version},
@@ -884,6 +887,7 @@ var dbUpdateCmd = &cobra.Command{
 		fmt.Println(renderInfoBox("Instance Updated", [][]string{
 			{"ID", mutedStyle.Render(db.ID)},
 			{"Name", db.Name},
+			{"Database", db.Database},
 			{"Display Name", db.DisplayName},
 			{"Engine", db.Engine},
 			{"Version", db.Version},
@@ -926,6 +930,7 @@ func init() {
 	dbCreateCmd.Flags().String("version", "", "Instance major version; empty = the platform's current default")
 	estimateFlag(dbCreateCmd)
 	dbCreateCmd.Flags().String("display-name", "", "Cosmetic label (defaults to the name)")
+	dbCreateCmd.Flags().String("database", "", "Name of the instance's first database, and of the role that owns it; defaults to the instance's name")
 	dbCreateCmd.Flags().String("cpu", "", "CPU request/limit per instance (e.g. 500m); default 250m")
 	dbCreateCmd.Flags().String("memory", "", "Memory request/limit per instance (e.g. 2Gi); default 512Mi")
 	dbCreateCmd.Flags().String("storage", "", "Persistent storage size (e.g. 20Gi); default 10Gi")
@@ -1041,6 +1046,7 @@ func dbDetailRows(db *client.Instance, addr string) [][]string {
 	rows := [][]string{
 		{"ID", mutedStyle.Render(db.ID)},
 		{"Name", db.Name},
+		{"Database", db.Database},
 		{"Display Name", db.DisplayName},
 		{"Engine", db.Engine},
 		{"Version", db.Version},

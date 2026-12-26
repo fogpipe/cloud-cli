@@ -1445,6 +1445,7 @@ type Instance struct {
 	ID          string `json:"id"`
 	ProjectID   string `json:"project_id"`
 	Name        string `json:"name"`
+	Database    string `json:"database"`
 	DisplayName string `json:"display_name"`
 	Engine      string `json:"engine"`
 	Version     string `json:"version"`
@@ -1574,6 +1575,7 @@ type InstanceConnection struct {
 // CreateInstanceRequest is the request body for creating an instance.
 type CreateInstanceRequest struct {
 	Name        string `json:"name"`
+	Database    string `json:"database,omitempty"`
 	DisplayName string `json:"display_name,omitempty"`
 	Engine      string `json:"engine"`
 	Version     string `json:"version,omitempty"`
