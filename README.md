@@ -65,6 +65,12 @@ replace itself, so `fpcloud upgrade` prints the commands above instead. It also
 shows no upgrade notice: the Nix channel moves on its own schedule, and
 `nix flake update` is the only way to follow it.
 
+When a release renamed something your OpenTofu configuration uses, run
+`fpcloud migrate` in that directory after upgrading. It rewrites the
+configuration for the new provider, adds `moved` blocks so no resource is
+replaced, raises the provider's version constraint, and lists the scripts that
+still call a removed command. Then `tofu init -upgrade` and `tofu plan`.
+
 ## Quickstart
 
 ```sh
