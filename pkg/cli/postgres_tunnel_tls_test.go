@@ -93,7 +93,7 @@ func TestTunnelTLS_APlaintextClientIsRelayedIntact(t *testing.T) {
 // default of prefer picked PLUS and every modern psql was refused with
 // "SCRAM channel binding check failed" (fogpipe/cloud-workspace#770).
 func TestTunnelURL_SaysWhatTheTwoHopsCanAndCannotVerify(t *testing.T) {
-	u := tunnelURL(&client.InstanceConnection{Database: "app", Username: "app", Password: "s3cr et"}, 55432, "/state/tunnel-55432-ca.pem")
+	u := tunnelURL(&client.PostgresConnection{Database: "app", Username: "app", Password: "s3cr et"}, 55432, "/state/tunnel-55432-ca.pem")
 
 	require.Equal(t, "127.0.0.1:55432", u.Host)
 	require.Equal(t, "/app", u.Path)

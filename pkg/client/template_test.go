@@ -18,7 +18,7 @@ func TestInstantiateTemplateReadsTheAppAndWhatItMade(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
 		_, _ = w.Write([]byte(`{"id":"a1","name":"stats","release":"3.4.0",
-			"created":{"instance":{"id":"d1","name":"stats-db"},"secrets":[{"id":"s1","name":"stats-app-secret"}]}}`))
+			"created":{"postgres":{"id":"d1","name":"stats-db"},"secrets":[{"id":"s1","name":"stats-app-secret"}]}}`))
 	}))
 	defer server.Close()
 
@@ -29,8 +29,8 @@ func TestInstantiateTemplateReadsTheAppAndWhatItMade(t *testing.T) {
 	if dep.ID != "a1" || dep.Name != "stats" || dep.Release != "3.4.0" {
 		t.Errorf("app = %+v, want the top-level fields read as the app", dep.App)
 	}
-	if dep.Created.Instance == nil || dep.Created.Instance.Name != "stats-db" {
-		t.Errorf("created instance = %+v", dep.Created.Instance)
+	if dep.Created.Postgres == nil || dep.Created.Postgres.Name != "stats-db" {
+		t.Errorf("created instance = %+v", dep.Created.Postgres)
 	}
 	if dep.Created.Bucket != nil {
 		t.Errorf("created bucket = %+v, want none: the entry needed none", dep.Created.Bucket)

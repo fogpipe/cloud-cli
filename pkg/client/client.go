@@ -2213,144 +2213,144 @@ func (c *Client) readLogs(ctx context.Context, path string, req LogsQuery) (io.R
 	return resp.Body, nil
 }
 
-// CreateInstance creates a new instance in a project.
-func (c *Client) CreateInstance(ctx context.Context, projectID string, req CreateInstanceRequest) (*Instance, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/projects/"+projectID+"/instances", req)
+// CreatePostgres creates a new instance in a project.
+func (c *Client) CreatePostgres(ctx context.Context, projectID string, req CreatePostgresRequest) (*Postgres, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/projects/"+projectID+"/postgres", req)
 	if err != nil {
 		return nil, err
 	}
-	var db Instance
+	var db Postgres
 	if err := c.do(httpReq, &db); err != nil {
 		return nil, err
 	}
 	return &db, nil
 }
 
-// GetInstance retrieves an instance by ID.
-func (c *Client) GetInstance(ctx context.Context, id string) (*Instance, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/instances/"+id, nil)
+// GetPostgres retrieves an instance by ID.
+func (c *Client) GetPostgres(ctx context.Context, id string) (*Postgres, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/postgres/"+id, nil)
 	if err != nil {
 		return nil, err
 	}
-	var db Instance
+	var db Postgres
 	if err := c.do(httpReq, &db); err != nil {
 		return nil, err
 	}
 	return &db, nil
 }
 
-// GetInstanceConnection retrieves an instance's live connection info (incl. the
+// GetPostgresConnection retrieves an instance's live connection info (incl. the
 // real CNPG password) for the `instance connect` tunnel path.
-func (c *Client) GetInstanceConnection(ctx context.Context, id string) (*InstanceConnection, error) {
-	return c.databaseConnection(ctx, id, InstanceConnectionQuery{})
+func (c *Client) GetPostgresConnection(ctx context.Context, id string) (*PostgresConnection, error) {
+	return c.databaseConnection(ctx, id, PostgresConnectionQuery{})
 }
 
-func (c *Client) GetInstanceDatabaseConnection(ctx context.Context, id string, q InstanceConnectionQuery) (*InstanceConnection, error) {
+func (c *Client) GetPostgresDatabaseConnection(ctx context.Context, id string, q PostgresConnectionQuery) (*PostgresConnection, error) {
 	return c.databaseConnection(ctx, id, q)
 }
 
-// GetReadOnlyInstanceConnection asks for a credential that cannot write.
+// GetReadOnlyPostgresConnection asks for a credential that cannot write.
 // Refused rather than downgraded on an instance
 // that cannot mint one, so a caller never gets a writable credential it did not
 // ask for.
-func (c *Client) GetReadOnlyInstanceConnection(ctx context.Context, id string) (*InstanceConnection, error) {
-	return c.databaseConnection(ctx, id, InstanceConnectionQuery{ReadOnly: true})
+func (c *Client) GetReadOnlyPostgresConnection(ctx context.Context, id string) (*PostgresConnection, error) {
+	return c.databaseConnection(ctx, id, PostgresConnectionQuery{ReadOnly: true})
 }
 
-func (c *Client) databaseConnection(ctx context.Context, id string, q InstanceConnectionQuery) (*InstanceConnection, error) {
-	path := "/api/v1/instances/" + id + "/connection" + encodeQuery(q)
+func (c *Client) databaseConnection(ctx context.Context, id string, q PostgresConnectionQuery) (*PostgresConnection, error) {
+	path := "/api/v1/postgres/" + id + "/connection" + encodeQuery(q)
 	httpReq, err := c.newRequest(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, err
 	}
-	var conn InstanceConnection
+	var conn PostgresConnection
 	if err := c.do(httpReq, &conn); err != nil {
 		return nil, err
 	}
 	return &conn, nil
 }
 
-func (c *Client) ListInstanceDatabases(ctx context.Context, instanceID string) ([]InstanceDatabase, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/instances/"+instanceID+"/databases", nil)
+func (c *Client) ListPostgresDatabases(ctx context.Context, instanceID string) ([]PostgresDatabase, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/postgres/"+instanceID+"/databases", nil)
 	if err != nil {
 		return nil, err
 	}
-	var out []InstanceDatabase
+	var out []PostgresDatabase
 	if err := c.do(httpReq, &out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *Client) GetInstanceDatabase(ctx context.Context, instanceID, name string) (*InstanceDatabase, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/instances/"+instanceID+"/databases/"+url.PathEscape(name), nil)
+func (c *Client) GetPostgresDatabase(ctx context.Context, instanceID, name string) (*PostgresDatabase, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/postgres/"+instanceID+"/databases/"+url.PathEscape(name), nil)
 	if err != nil {
 		return nil, err
 	}
-	var out InstanceDatabase
+	var out PostgresDatabase
 	if err := c.do(httpReq, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-func (c *Client) CreateInstanceDatabase(ctx context.Context, instanceID string, req CreateInstanceDatabaseRequest) (*InstanceDatabase, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/instances/"+instanceID+"/databases", req)
+func (c *Client) CreatePostgresDatabase(ctx context.Context, instanceID string, req CreatePostgresDatabaseRequest) (*PostgresDatabase, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/postgres/"+instanceID+"/databases", req)
 	if err != nil {
 		return nil, err
 	}
-	var out InstanceDatabase
+	var out PostgresDatabase
 	if err := c.do(httpReq, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-func (c *Client) DeleteInstanceDatabase(ctx context.Context, instanceID, name string) (*InstanceDatabase, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/instances/"+instanceID+"/databases/"+url.PathEscape(name), nil)
+func (c *Client) DeletePostgresDatabase(ctx context.Context, instanceID, name string) (*PostgresDatabase, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/postgres/"+instanceID+"/databases/"+url.PathEscape(name), nil)
 	if err != nil {
 		return nil, err
 	}
-	var out InstanceDatabase
+	var out PostgresDatabase
 	if err := c.do(httpReq, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
 }
 
-// InstanceAuditLog reads what people ran through an instance's tunnels, newest
+// PostgresAuditLog reads what people ran through an instance's tunnels, newest
 // first. `since` and `until` take a duration ago ("24h") or an RFC3339
 // timestamp; both may be empty for the last day.
 //
 // Reads only as far back as the platform's log store keeps, which is where the
 // instance writes these records — the control plane records that a session
 // happened, never what was said inside it.
-func (c *Client) InstanceAuditLog(ctx context.Context, id, since, until string, limit int) ([]InstanceAuditEntry, error) {
-	path := "/api/v1/instances/" + id + "/audit" + encodeQuery(InstanceAuditQuery{Since: since, Until: until, Limit: limit})
+func (c *Client) PostgresAuditLog(ctx context.Context, id, since, until string, limit int) ([]PostgresAuditEntry, error) {
+	path := "/api/v1/postgres/" + id + "/audit" + encodeQuery(PostgresAuditQuery{Since: since, Until: until, Limit: limit})
 	httpReq, err := c.newRequest(ctx, http.MethodGet, path, nil)
 	if err != nil {
 		return nil, err
 	}
-	var out []InstanceAuditEntry
+	var out []PostgresAuditEntry
 	if err := c.do(httpReq, &out); err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// RotateInstancePassword issues the instance a new password
+// RotatePostgresPassword issues the instance a new password
 // (fogpipe/cloud-workspace#297). The platform writes it where Postgres reads
 // it, waits for the role to carry it, rewrites the owner secret and
 // re-renders every app in the project onto it before answering, so by the time
 // this returns the old password authenticates no new connection. The answer is
 // the instance, not the credential: nothing hands a password out but an
-// explicit read, GetInstanceConnection.
-func (c *Client) RotateInstancePassword(ctx context.Context, id string) (*Instance, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/instances/"+id+"/rotate-password", nil)
+// explicit read, GetPostgresConnection.
+func (c *Client) RotatePostgresPassword(ctx context.Context, id string) (*Postgres, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/postgres/"+id+"/rotate-password", nil)
 	if err != nil {
 		return nil, err
 	}
-	var db Instance
+	var db Postgres
 	if err := c.do(httpReq, &db); err != nil {
 		return nil, err
 	}
@@ -2374,7 +2374,7 @@ func (c *Client) DialTunnel(ctx context.Context, databaseID string) (*websocket.
 // may not have arrived, and a read-your-own-write can miss. It is for a session
 // that looks at production without adding load to the instance serving writes.
 //
-// Orthogonal to a read-only CREDENTIAL (GetReadOnlyInstanceConnection), which
+// Orthogonal to a read-only CREDENTIAL (GetReadOnlyPostgresConnection), which
 // bounds what a session may DO and still answers from the primary, so it is
 // strongly consistent. The two compose: a read-only credential on the replica
 // is the cheapest safe way to look (fogpipe/cloud-workspace#300).
@@ -2384,7 +2384,7 @@ func (c *Client) DialReplicaTunnel(ctx context.Context, databaseID string) (*web
 
 func (c *Client) dialTunnel(ctx context.Context, databaseID string, replica bool) (*websocket.Conn, error) {
 	wsURL := strings.Replace(strings.Replace(c.BaseURL, "https://", "wss://", 1), "http://", "ws://", 1)
-	wsURL += "/api/v1/instances/" + databaseID + "/tunnel" + encodeQuery(InstanceTunnelQuery{Replica: replica})
+	wsURL += "/api/v1/postgres/" + databaseID + "/tunnel" + encodeQuery(PostgresTunnelQuery{Replica: replica})
 
 	header := http.Header{}
 	if c.APIKey != "" {
@@ -2440,48 +2440,48 @@ func (c *Client) DialAppExec(ctx context.Context, appID string, command []string
 	return ws, nil
 }
 
-// UpdateInstance reconciles an instance's spec (cpu/memory/storage/version/pooler).
+// UpdatePostgres reconciles an instance's spec (cpu/memory/storage/version/pooler).
 // The instance count is the platform's (ADR-136), reported and never set.
-func (c *Client) UpdateInstance(ctx context.Context, id string, req UpdateInstanceRequest) (*Instance, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPatch, "/api/v1/instances/"+id, req)
+func (c *Client) UpdatePostgres(ctx context.Context, id string, req UpdatePostgresRequest) (*Postgres, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPatch, "/api/v1/postgres/"+id, req)
 	if err != nil {
 		return nil, err
 	}
-	var db Instance
+	var db Postgres
 	if err := c.do(httpReq, &db); err != nil {
 		return nil, err
 	}
 	return &db, nil
 }
 
-// ListInstances lists all instances in a project.
-func (c *Client) ListInstances(ctx context.Context, projectID string) ([]*Instance, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/projects/"+projectID+"/instances", nil)
+// ListPostgres lists all instances in a project.
+func (c *Client) ListPostgres(ctx context.Context, projectID string) ([]*Postgres, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/projects/"+projectID+"/postgres", nil)
 	if err != nil {
 		return nil, err
 	}
-	var dbs []*Instance
+	var dbs []*Postgres
 	if err := c.do(httpReq, &dbs); err != nil {
 		return nil, err
 	}
 	return dbs, nil
 }
 
-// DeleteInstance accepts an instance's deletion and returns it in `deleting`.
+// DeletePostgres accepts an instance's deletion and returns it in `deleting`.
 //
 // The teardown continues server-side after this returns: every instance is
 // given its time to stop before the instance's backup archive is reclaimed,
 // which is bounded by the instance and not by any timeout this client could
 // set. The instance is already gone from every list and refuses writes;
-// GetInstance answers until the teardown has finished. Until then a create
+// GetPostgres answers until the teardown has finished. Until then a create
 // under the same name is refused with a 409 whose code is
 // INSTANCE_TEARING_DOWN.
-func (c *Client) DeleteInstance(ctx context.Context, id string) (*Instance, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/instances/"+id, nil)
+func (c *Client) DeletePostgres(ctx context.Context, id string) (*Postgres, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/postgres/"+id, nil)
 	if err != nil {
 		return nil, err
 	}
-	var db Instance
+	var db Postgres
 	if err := c.do(httpReq, &db); err != nil {
 		return nil, err
 	}
@@ -2818,12 +2818,12 @@ func (c *Client) DeleteBucketObject(ctx context.Context, bucketID, key string) e
 }
 
 // ListBackups lists all backups for an instance.
-func (c *Client) ListBackups(ctx context.Context, dbID string) ([]InstanceBackup, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/instances/"+dbID+"/backups", nil)
+func (c *Client) ListBackups(ctx context.Context, dbID string) ([]PostgresBackup, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/postgres/"+dbID+"/backups", nil)
 	if err != nil {
 		return nil, err
 	}
-	var backups []InstanceBackup
+	var backups []PostgresBackup
 	if err := c.do(httpReq, &backups); err != nil {
 		return nil, err
 	}
@@ -2831,12 +2831,12 @@ func (c *Client) ListBackups(ctx context.Context, dbID string) ([]InstanceBackup
 }
 
 // CreateBackup triggers a manual backup for an instance.
-func (c *Client) CreateBackup(ctx context.Context, dbID string) (*InstanceBackup, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/instances/"+dbID+"/backups", nil)
+func (c *Client) CreateBackup(ctx context.Context, dbID string) (*PostgresBackup, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/postgres/"+dbID+"/backups", nil)
 	if err != nil {
 		return nil, err
 	}
-	var backup InstanceBackup
+	var backup PostgresBackup
 	if err := c.do(httpReq, &backup); err != nil {
 		return nil, err
 	}
@@ -2846,7 +2846,7 @@ func (c *Client) CreateBackup(ctx context.Context, dbID string) (*InstanceBackup
 // DeleteBackup removes a single managed backup (its Backup CR + object-store
 // artifact). The API refuses to delete the backup anchoring the recovery window.
 func (c *Client) DeleteBackup(ctx context.Context, dbID, name string) error {
-	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/instances/"+dbID+"/backups/"+name, nil)
+	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/postgres/"+dbID+"/backups/"+name, nil)
 	if err != nil {
 		return err
 	}
@@ -2855,7 +2855,7 @@ func (c *Client) DeleteBackup(ctx context.Context, dbID, name string) error {
 
 // GetBackupConfig retrieves the backup configuration for an instance.
 func (c *Client) GetBackupConfig(ctx context.Context, dbID string) (*BackupConfig, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/instances/"+dbID+"/backup-config", nil)
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/postgres/"+dbID+"/backup-config", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -2869,7 +2869,7 @@ func (c *Client) GetBackupConfig(ctx context.Context, dbID string) (*BackupConfi
 // UpdateBackupConfig changes the backup configuration of an instance; a field
 // left nil in req keeps its value.
 func (c *Client) UpdateBackupConfig(ctx context.Context, dbID string, req UpdateBackupConfigRequest) error {
-	httpReq, err := c.newRequest(ctx, http.MethodPatch, "/api/v1/instances/"+dbID+"/backup-config", req)
+	httpReq, err := c.newRequest(ctx, http.MethodPatch, "/api/v1/postgres/"+dbID+"/backup-config", req)
 	if err != nil {
 		return err
 	}
@@ -2878,7 +2878,7 @@ func (c *Client) UpdateBackupConfig(ctx context.Context, dbID string, req Update
 
 // GetBackupDestination retrieves an instance's external (BYOB) backup destination.
 func (c *Client) GetBackupDestination(ctx context.Context, dbID string) (*BackupDestination, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/instances/"+dbID+"/backup-destination", nil)
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/postgres/"+dbID+"/backup-destination", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -2892,7 +2892,7 @@ func (c *Client) GetBackupDestination(ctx context.Context, dbID string) (*Backup
 // SetBackupDestination configures (or replaces) an instance's external backup
 // destination — the customer's own bucket, keyless.
 func (c *Client) SetBackupDestination(ctx context.Context, dbID string, req SetBackupDestinationRequest) (*BackupDestination, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPut, "/api/v1/instances/"+dbID+"/backup-destination", req)
+	httpReq, err := c.newRequest(ctx, http.MethodPut, "/api/v1/postgres/"+dbID+"/backup-destination", req)
 	if err != nil {
 		return nil, err
 	}
@@ -2905,7 +2905,7 @@ func (c *Client) SetBackupDestination(ctx context.Context, dbID string, req SetB
 
 // DeleteBackupDestination removes an instance's external backup destination.
 func (c *Client) DeleteBackupDestination(ctx context.Context, dbID string) error {
-	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/instances/"+dbID+"/backup-destination", nil)
+	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/postgres/"+dbID+"/backup-destination", nil)
 	if err != nil {
 		return err
 	}
@@ -2915,7 +2915,7 @@ func (c *Client) DeleteBackupDestination(ctx context.Context, dbID string) error
 // RunBackupDestination starts an on-demand external backup (pg_dump → the
 // customer bucket). The backup runs asynchronously as a k8s Job.
 func (c *Client) RunBackupDestination(ctx context.Context, dbID string) (*BackupDestinationRun, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/instances/"+dbID+"/backup-destination/sync", nil)
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/postgres/"+dbID+"/backup-destination/sync", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -2931,7 +2931,7 @@ func (c *Client) RunBackupDestination(ctx context.Context, dbID string) (*Backup
 // instance's only one; object names the dump, empty restoring that database's
 // latest.
 func (c *Client) RestoreBackupDestination(ctx context.Context, dbID, database, object string) (*BackupDestinationRun, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/instances/"+dbID+"/backup-destination/restore", map[string]string{"database": database, "object": object})
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/postgres/"+dbID+"/backup-destination/restore", map[string]string{"database": database, "object": object})
 	if err != nil {
 		return nil, err
 	}
@@ -2942,10 +2942,10 @@ func (c *Client) RestoreBackupDestination(ctx context.Context, dbID, database, o
 	return &run, nil
 }
 
-// ListInstanceSubscriptions lists a managed instance's subscriptions to
+// ListPostgresSubscriptions lists a managed instance's subscriptions to
 // external sources, each carrying the health its own catalog reports (ADR-172).
 func (c *Client) ListDatabaseSubscriptions(ctx context.Context, dbID string) ([]DatabaseSubscription, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/instances/"+dbID+"/subscriptions", nil)
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/postgres/"+dbID+"/subscriptions", nil)
 	if err != nil {
 		return nil, err
 	}
@@ -2956,9 +2956,9 @@ func (c *Client) ListDatabaseSubscriptions(ctx context.Context, dbID string) ([]
 	return subs, nil
 }
 
-// GetInstanceSubscription reads one subscription and its health.
+// GetPostgresSubscription reads one subscription and its health.
 func (c *Client) GetDatabaseSubscription(ctx context.Context, dbID, name string) (*DatabaseSubscription, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/instances/"+dbID+"/subscriptions/"+name, nil)
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/postgres/"+dbID+"/subscriptions/"+name, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -2969,10 +2969,10 @@ func (c *Client) GetDatabaseSubscription(ctx context.Context, dbID, name string)
 	return &sub, nil
 }
 
-// CreateInstanceSubscription declares a subscription. The source password
+// CreatePostgresSubscription declares a subscription. The source password
 // travels on this request and nowhere else; no read returns it.
 func (c *Client) CreateDatabaseSubscription(ctx context.Context, dbID string, req CreateDatabaseSubscriptionRequest) (*DatabaseSubscription, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/instances/"+dbID+"/subscriptions", req)
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/postgres/"+dbID+"/subscriptions", req)
 	if err != nil {
 		return nil, err
 	}
@@ -2983,25 +2983,25 @@ func (c *Client) CreateDatabaseSubscription(ctx context.Context, dbID string, re
 	return &sub, nil
 }
 
-// DeleteInstanceSubscription drops a subscription in Postgres and removes what
+// DeletePostgresSubscription drops a subscription in Postgres and removes what
 // the platform emitted for it. The replication slot on the SOURCE is the
 // tenant's to account for: dropping a subscription the source cannot be reached
 // from leaves the slot behind, retaining WAL there forever.
 func (c *Client) DeleteDatabaseSubscription(ctx context.Context, dbID, name string) error {
-	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/instances/"+dbID+"/subscriptions/"+name, nil)
+	httpReq, err := c.newRequest(ctx, http.MethodDelete, "/api/v1/postgres/"+dbID+"/subscriptions/"+name, nil)
 	if err != nil {
 		return err
 	}
 	return c.do(httpReq, nil)
 }
 
-// RestoreInstance restores an instance from a backup.
-func (c *Client) RestoreInstance(ctx context.Context, dbID string, req RestoreRequest) (*Instance, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/instances/"+dbID+"/restore", req)
+// RestorePostgres restores an instance from a backup.
+func (c *Client) RestorePostgres(ctx context.Context, dbID string, req RestoreRequest) (*Postgres, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/api/v1/postgres/"+dbID+"/restore", req)
 	if err != nil {
 		return nil, err
 	}
-	var db Instance
+	var db Postgres
 	if err := c.do(httpReq, &db); err != nil {
 		return nil, err
 	}

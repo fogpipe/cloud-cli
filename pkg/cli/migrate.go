@@ -25,9 +25,11 @@ were respelled. A renamed resource gets a ` + "`moved`" + ` block from its old a
 state carries over and nothing is replaced. The provider's version constraint is
 raised to this fpcloud's own version, keeping its operator.
 
-The diff is printed. Shell scripts, justfiles, Makefiles and GitHub workflow files
-under the directory that call a command since removed are listed with the command
-that replaces it, and are not rewritten.
+The diff is printed. An attribute since removed is deleted where it is set, and
+every place that set or referenced it is listed. Shell scripts, justfiles, Makefiles,
+GitHub workflow files and TypeScript, JavaScript, Python and Go sources under the
+directory that call a command or flag since removed are listed with what replaces
+it, and are not rewritten.
 
 Running it twice changes nothing the second time. Afterwards, run
 ` + "`tofu init -upgrade`" + ` to install the provider and relock it, then ` + "`tofu plan`" + `:
@@ -93,10 +95,14 @@ func printMigration(w io.Writer, dir string, res migrate.Result, check bool) {
 		fmt.Fprintf(w, "\n%s is JSON configuration and was not read; change it by hand.\n", rel)
 	}
 	if len(res.Findings) > 0 {
-		fmt.Fprintln(w, "\nThese call a command that no longer exists; change them by hand:")
+		fmt.Fprintln(w, "\nThese name something that no longer exists; change them by hand:")
 		for _, f := range res.Findings {
 			rel, _ := filepath.Rel(dir, f.Path)
-			fmt.Fprintf(w, "  %s:%d: %s is now %s\n", rel, f.Line, f.Found, f.Replacement)
+			if f.Replacement != "" {
+				fmt.Fprintf(w, "  %s:%d: %s is now %s\n", rel, f.Line, f.Found, f.Replacement)
+				continue
+			}
+			fmt.Fprintf(w, "  %s:%d: %s was removed in %s: %s\n", rel, f.Line, f.Found, f.Release, f.Note)
 		}
 	}
 	if len(res.Changes) > 0 && !check {

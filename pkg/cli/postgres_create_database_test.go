@@ -16,7 +16,7 @@ func TestInstanceCreateNamesItsFirstDatabase(t *testing.T) {
 	var sent map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/instances") {
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/postgres") {
 			require.NoError(t, json.NewDecoder(r.Body).Decode(&sent))
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"id":"db1","name":"orders-main","database":"orders","status":"provisioning"}`))
@@ -28,7 +28,7 @@ func TestInstanceCreateNamesItsFirstDatabase(t *testing.T) {
 	t.Setenv("FPCLOUD_API_URL", srv.URL)
 	t.Setenv("FPCLOUD_API_KEY", "test-key")
 
-	rootCmd.SetArgs([]string{"instance", "create", "orders-main", "--database", "orders", "--project", project, "-o", "json"})
+	rootCmd.SetArgs([]string{"postgres", "create", "orders-main", "--database", "orders", "--project", project, "-o", "json"})
 	defer func() {
 		rootCmd.SetArgs(nil)
 		for name, value := range map[string]string{"output": "table", "project": ""} {

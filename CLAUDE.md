@@ -32,7 +32,7 @@ own source refuses any `/api/v1/admin/` or `/api/v1/operator/` path in it
 
 Kubernetes is operator-only too. A tenant is handed no kubeconfig, no cluster
 token and no command that speaks to the cluster; inspecting a running app or
-reaching an instance goes through the API (`app exec`, `instance connect`), under the
+reaching an instance goes through the API (`app exec`, `postgres connect`), under the
 same credential as every other call (`fogpipe/cloud-workspace#996`).
 
 No credential belongs in this binary, and none is in it — not even an issuer

@@ -20,12 +20,12 @@ import (
 var dbConnectCmd = &cobra.Command{
 	Use:     "connect <name>",
 	Aliases: []string{"proxy"},
-	Short:   "Open a temporary local tunnel to an instance and print its connection URL",
+	Short:   "Open a temporary local tunnel to a Postgres instance and print its connection URL",
 	Long: "Opens a tunnel to the instance's Postgres primary (instances are\n" +
 		"cluster-internal, never internet-exposed) and prints a postgres:// URL on\n" +
 		"127.0.0.1 with the live credentials, ready for psql, pg_dump, or any client.\n" +
 		"The tunnel rides the API server itself (ADR-045) and needs only the same\n" +
-		"`instance.connect` permission every connection already requires.\n" +
+		"`postgres.connect` permission every connection already requires.\n" +
 		"Stays open until Ctrl-C; each local connection (e.g. `pg_dump -j N`'s N\n" +
 		"parallel workers) gets its own independent tunnel.\n\n" +
 		"The URL says sslmode=verify-full and means it: the tunnel serves a\n" +
@@ -66,7 +66,7 @@ func runDBConnect(cmd *cobra.Command, args []string) error {
 	readOnly, _ := cmd.Flags().GetBool("read-only")
 	replica, _ := cmd.Flags().GetBool("replica")
 	database, _ := cmd.Flags().GetString("database")
-	conn, err := c.GetInstanceDatabaseConnection(ctx, id, client.InstanceConnectionQuery{ReadOnly: readOnly, Database: database})
+	conn, err := c.GetPostgresDatabaseConnection(ctx, id, client.PostgresConnectionQuery{ReadOnly: readOnly, Database: database})
 	if err != nil {
 		return err
 	}
@@ -102,8 +102,8 @@ func runDBConnect(cmd *cobra.Command, args []string) error {
 			return err
 		}
 	} else {
-		fmt.Println(renderInfoBox("Instance Tunnel", [][]string{
-			{"Instance", args[0]},
+		fmt.Println(renderInfoBox("Postgres Tunnel", [][]string{
+			{"Postgres", args[0]},
 			{"Local port", fmt.Sprintf("%d", local)},
 			{"CA", tunnelCert.caPath},
 			{"URL", lipgloss.NewStyle().Bold(true).Foreground(colorInfo).Render(localURL.String())},
@@ -230,7 +230,7 @@ func init() {
 // (fogpipe/cloud-workspace#770). Channel binding cannot cross a relay that
 // re-terminates TLS, and the URL says so rather than leaving it to the client
 // to find out.
-func tunnelURL(conn *client.InstanceConnection, port int, caPath string) url.URL {
+func tunnelURL(conn *client.PostgresConnection, port int, caPath string) url.URL {
 	return url.URL{
 		Scheme:   "postgres",
 		User:     url.UserPassword(conn.Username, conn.Password),

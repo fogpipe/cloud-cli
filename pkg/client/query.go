@@ -118,16 +118,16 @@ type ChangelogQuery struct {
 	Before string `query:"before"`
 }
 
-type InstanceConnectionQuery struct {
+type PostgresConnectionQuery struct {
 	ReadOnly bool   `query:"read_only"`
 	Database string `query:"database"`
 }
 
-type InstanceTunnelQuery struct {
+type PostgresTunnelQuery struct {
 	Replica bool `query:"replica"`
 }
 
-type InstanceAuditQuery struct {
+type PostgresAuditQuery struct {
 	Since string `query:"since"`
 	Until string `query:"until"`
 	Limit int    `query:"limit"`

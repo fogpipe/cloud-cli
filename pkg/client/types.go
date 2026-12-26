@@ -435,10 +435,10 @@ type QuoteRequest struct {
 	// App is an app at its limits between min_scale and max_scale; an unset
 	// field takes the platform default, as a create does.
 	App *ScaleRequest `json:"app,omitempty"`
-	// Instance is a managed instance at its size; the platform's instance
+	// Postgres is a managed instance at its size; the platform's instance
 	// count, each instance's backup agent and the pooler's own pod are priced
 	// in, since every one is metered.
-	Instance *QuoteInstance `json:"instance,omitempty"`
+	Postgres *QuotePostgres `json:"postgres,omitempty"`
 	// Runner is the project's runner at its size and max_runners; the quote
 	// runs from nothing (no job running) to every runner busy.
 	Runner *QuoteRunner `json:"runner,omitempty"`
@@ -454,8 +454,8 @@ type QuoteRequest struct {
 // bucket is billed only on what it stores.
 type QuoteBucket struct{}
 
-// QuoteInstance is the sizing half of CreateInstanceRequest.
-type QuoteInstance struct {
+// QuotePostgres is the sizing half of CreatePostgresRequest.
+type QuotePostgres struct {
 	CPU     string `json:"cpu,omitempty"`
 	Memory  string `json:"memory,omitempty"`
 	Storage string `json:"storage,omitempty"`
@@ -1440,8 +1440,8 @@ type AppCVEList struct {
 	CVEs []RegistryCVE `json:"cves"`
 }
 
-// Instance represents a managed Postgres instance.
-type Instance struct {
+// Postgres represents a managed Postgres instance.
+type Postgres struct {
 	ID          string `json:"id"`
 	ProjectID   string `json:"project_id"`
 	Name        string `json:"name"`
@@ -1475,10 +1475,10 @@ type Instance struct {
 	// READS HERE CAN BE STALE: replication is asynchronous, so a row committed
 	// on the primary a moment ago may not have arrived, and a
 	// read-your-own-write can miss. Send anything that must see everything
-	// committed so far to Host. InstanceConnection.ReadHost carries the long
+	// committed so far to Host. PostgresConnection.ReadHost carries the long
 	// form of this, including why it is orthogonal to a read-only credential.
 	//
-	// Beside Host rather than only on InstanceConnection so that a Terraform
+	// Beside Host rather than only on PostgresConnection so that a Terraform
 	// config can wire it into an app; deriving it downstream would have the
 	// platform deriving one of its own addresses in three places
 	// (fogpipe/cloud-workspace#862).
@@ -1495,7 +1495,7 @@ type Instance struct {
 	// disabling backups in the backup config, cleared by enabling them.
 	BackupsDisabled bool `json:"backups_disabled"`
 	// CPU/Memory/Storage are the size the instance is running at and are what
-	// UpdateInstanceRequest changes. Its replica runs at the same size and is
+	// UpdatePostgresRequest changes. Its replica runs at the same size and is
 	// included. All three are read from the live cluster rather than from a
 	// stored copy, so they report what is actually running, and all three are
 	// empty when the cluster cannot be reached.
@@ -1535,11 +1535,11 @@ type Instance struct {
 	CallerPermissions []string `json:"caller_permissions,omitempty"`
 }
 
-// InstanceConnection is an instance's live connection info (GET
-// /instances/{id}/connection): a credential and the hosts the instance is
+// PostgresConnection is an instance's live connection info (GET
+// /postgres/{id}/connection): a credential and the hosts the instance is
 // reached at inside the cluster. From outside it, a tunnel reaches it
 // (`fpcloud instance connect`).
-type InstanceConnection struct {
+type PostgresConnection struct {
 	ProjectID string `json:"project_id"`
 	Namespace string `json:"namespace"`
 	Host      string `json:"host"`
@@ -1572,8 +1572,8 @@ type InstanceConnection struct {
 	PoolURL  string `json:"pool_url,omitempty"`
 }
 
-// CreateInstanceRequest is the request body for creating an instance.
-type CreateInstanceRequest struct {
+// CreatePostgresRequest is the request body for creating an instance.
+type CreatePostgresRequest struct {
 	Name        string `json:"name"`
 	Database    string `json:"database,omitempty"`
 	DisplayName string `json:"display_name,omitempty"`
@@ -1585,9 +1585,9 @@ type CreateInstanceRequest struct {
 	Pooler      bool   `json:"pooler,omitempty"`
 }
 
-// UpdateInstanceRequest is the request body for reconciling an instance's spec.
+// UpdatePostgresRequest is the request body for reconciling an instance's spec.
 // Empty strings and nil pointers mean "leave unchanged".
-type UpdateInstanceRequest struct {
+type UpdatePostgresRequest struct {
 	DisplayName string `json:"display_name,omitempty"`
 	CPU         string `json:"cpu,omitempty"`
 	Memory      string `json:"memory,omitempty"`
@@ -2033,7 +2033,7 @@ type Secret struct {
 	ProjectID       string `json:"project_id,omitempty"`
 	OrganizationID  string `json:"organization_id,omitempty"`
 	Name            string `json:"name"`
-	OwnerInstanceID string `json:"owner_instance_id,omitempty"`
+	OwnerPostgresID string `json:"owner_postgres_id,omitempty"`
 	Database        string `json:"database,omitempty"`
 	OwnerBucketID   string `json:"owner_bucket_id,omitempty"`
 	// OwnerAppID is set on a secret a template generated for the app
@@ -2203,10 +2203,10 @@ type AppWebhook struct {
 	LastErrorAt *string `json:"last_error_at,omitempty"`
 }
 
-// InstanceAuditEntry is one statement a person ran through an instance tunnel,
+// PostgresAuditEntry is one statement a person ran through an instance tunnel,
 // recorded by the instance itself and attributed to the fpcloud identity behind
 // the session (ADR-163).
-type InstanceAuditEntry struct {
+type PostgresAuditEntry struct {
 	At        time.Time `json:"at"`
 	Role      string    `json:"role"`
 	Actor     string    `json:"actor,omitempty"`
@@ -2458,8 +2458,8 @@ type OrgMemberHolding struct {
 	Project   string `json:"project,omitempty"`
 }
 
-// InstanceBackup represents a backup of a managed instance.
-type InstanceBackup struct {
+// PostgresBackup represents a backup of a managed instance.
+type PostgresBackup struct {
 	Name      string `json:"name"`
 	Type      string `json:"type"`
 	Status    string `json:"status"`
@@ -3179,12 +3179,12 @@ type GitHubConnectStart struct {
 // /projects/{id}/status) — every resource kind with its derived status and the
 // problems attached to the resource they belong to.
 type ProjectStatus struct {
-	Project   StatusProject    `json:"project"`
-	Apps      []AppStatus      `json:"apps"`
-	Instances []InstanceStatus `json:"instances"`
-	Jobs      []JobStatus      `json:"jobs"`
-	Domains   []DomainStatus   `json:"domains"`
-	Buckets   []BucketStatus   `json:"buckets"`
+	Project  StatusProject    `json:"project"`
+	Apps     []AppStatus      `json:"apps"`
+	Postgres []PostgresStatus `json:"postgres"`
+	Jobs     []JobStatus      `json:"jobs"`
+	Domains  []DomainStatus   `json:"domains"`
+	Buckets  []BucketStatus   `json:"buckets"`
 	// Runner is the project's CI runner, nil when it has none.
 	Runner *RunnerStatus `json:"runner,omitempty"`
 	// Registry is what THIS project holds in the registry, as last measured —
@@ -3491,8 +3491,8 @@ type RolloutStatus struct {
 	Reason    string `json:"reason"`
 }
 
-// InstanceStatus is one managed instance and the state of its restore points.
-type InstanceStatus struct {
+// PostgresStatus is one managed instance and the state of its restore points.
+type PostgresStatus struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Engine  string `json:"engine"`
@@ -3588,13 +3588,13 @@ type RunnerStatus struct {
 	WaitingJobs *int `json:"waiting_jobs,omitempty"`
 }
 
-// InstanceSubscription is a managed instance subscribing to a publication on
+// PostgresSubscription is a managed instance subscribing to a publication on
 // somebody else's Postgres — the near-zero-downtime way onto the platform
 // (ADR-172). Schema is not replicated, so the subscriber must already have the
 // tables: a migration is schema first, then this.
 type DatabaseSubscription struct {
 	Name        string `json:"name"`
-	InstanceID  string `json:"instance_id"`
+	PostgresID  string `json:"postgres_id"`
 	Database    string `json:"database,omitempty"`
 	Publication string `json:"publication"`
 	// PublicationDBName is the database the publication lives in on the source,
@@ -3613,7 +3613,7 @@ type DatabaseSubscription struct {
 	CreatedAt time.Time                  `json:"created_at"`
 }
 
-// InstanceSubscriptionSource is where a subscription reads from. The password
+// PostgresSubscriptionSource is where a subscription reads from. The password
 // is not here and never is: it is given once, on the request that declares the
 // subscription, and lives only in the Secret the platform writes for it.
 type DatabaseSubscriptionSource struct {
@@ -3638,7 +3638,7 @@ const (
 	SubscriptionUnknown = "unknown"
 )
 
-// InstanceSubscriptionHealth is read from `pg_stat_subscription` and
+// PostgresSubscriptionHealth is read from `pg_stat_subscription` and
 // `pg_stat_subscription_stats` on the subscriber itself.
 type DatabaseSubscriptionHealth struct {
 	State string `json:"state"`
@@ -3656,7 +3656,7 @@ type DatabaseSubscriptionHealth struct {
 	SyncErrors    *int64     `json:"sync_errors,omitempty"`
 }
 
-// CreateInstanceSubscriptionRequest declares a subscription on a managed
+// CreatePostgresSubscriptionRequest declares a subscription on a managed
 // instance.
 //
 // Password is write-only: it is sent here, written into a Secret the platform
@@ -3732,13 +3732,13 @@ type TemplateInput struct {
 // TemplateNeeds is what a template creates beside its app: a managed instance
 // and a bucket, whose connection values are seeded into the app's env.
 type TemplateNeeds struct {
-	Instance *TemplateInstance `json:"instance,omitempty"`
+	Postgres *TemplatePostgres `json:"postgres,omitempty"`
 	Bucket   *TemplateBucket   `json:"bucket,omitempty"`
 }
 
-// TemplateInstance is the managed Postgres a template needs, and the size it
+// TemplatePostgres is the managed Postgres a template needs, and the size it
 // is created at. Its replica runs at the same size and is included.
-type TemplateInstance struct {
+type TemplatePostgres struct {
 	Engine  string `json:"engine"`
 	Version string `json:"version"`
 	CPU     string `json:"cpu"`
@@ -3771,7 +3771,7 @@ type TemplateDeployment struct {
 // instance and a bucket when the entry needs them, and the secrets it
 // generated, which belong to the app.
 type TemplateCreated struct {
-	Instance *CreatedResource  `json:"instance,omitempty"`
+	Postgres *CreatedResource  `json:"postgres,omitempty"`
 	Bucket   *CreatedResource  `json:"bucket,omitempty"`
 	Secrets  []CreatedResource `json:"secrets"`
 }
@@ -4009,7 +4009,7 @@ type AttachFirewallRequest struct {
 	Firewall string `json:"firewall"`
 }
 
-type InstanceDatabase struct {
+type PostgresDatabase struct {
 	Name      string            `json:"name"`
 	Owner     string            `json:"owner"`
 	Status    string            `json:"status"`
@@ -4018,6 +4018,6 @@ type InstanceDatabase struct {
 	UsedBy    []string          `json:"used_by,omitempty"`
 }
 
-type CreateInstanceDatabaseRequest struct {
+type CreatePostgresDatabaseRequest struct {
 	Name string `json:"name"`
 }

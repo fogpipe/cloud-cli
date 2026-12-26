@@ -29,7 +29,7 @@ var projectStatusCmd = &cobra.Command{
 	Short: "Show everything the project is running",
 	Long: `Show every resource in the project with its live status and problems.
 
-One call, one view: apps, instances, scheduled jobs, custom domains, buckets and
+One call, one view: apps, Postgres instances, scheduled jobs, custom domains, buckets and
 the CI runner, each with what the platform can actually see about it right now
 — replicas ready, crash loops, routes that cannot reach their backend, hostnames
 whose certificate never issued, backups that stopped producing restore points.
@@ -336,8 +336,8 @@ func renderProjectStatus(s *client.ProjectStatus, prev *client.ProjectStatus, su
 	}
 	b.WriteString(renderStatusSection("APPS", []string{"STATUS", "RELEASE", "IMAGE", "AGE", "CONFIG"}, appRows))
 
-	dbRows := make([]statusRow, 0, len(s.Instances))
-	for _, d := range s.Instances {
+	dbRows := make([]statusRow, 0, len(s.Postgres))
+	for _, d := range s.Postgres {
 		engine := d.Engine
 		if d.Version != "" {
 			engine += " " + d.Version
@@ -352,7 +352,7 @@ func renderProjectStatus(s *client.ProjectStatus, prev *client.ProjectStatus, su
 			notes:   problemNotes(d.Problems),
 		})
 	}
-	b.WriteString(renderStatusSection("INSTANCES", []string{"ENGINE", "STATUS", "POOLER"}, dbRows))
+	b.WriteString(renderStatusSection("POSTGRES", []string{"ENGINE", "STATUS", "POOLER"}, dbRows))
 
 	jobRows := make([]statusRow, 0, len(s.Jobs))
 	for _, j := range s.Jobs {
@@ -426,7 +426,7 @@ func renderProjectStatus(s *client.ProjectStatus, prev *client.ProjectStatus, su
 
 // renderStatusSection lays one kind out as aligned columns, with each row's
 // problems indented beneath it. An empty kind is omitted entirely — a project
-// with no instances should not have to look at an instance heading.
+// with no instances should not have to look at a Postgres instance heading.
 //
 // The kind names the first column rather than sitting on a line of its own: the
 // first column is what identifies a row anyway, so a separate "NAME" heading
@@ -662,7 +662,7 @@ func loadAsked(s *client.ProjectStatus) bool {
 			return true
 		}
 	}
-	for _, d := range s.Instances {
+	for _, d := range s.Postgres {
 		if d.Load != nil {
 			return true
 		}
@@ -839,13 +839,13 @@ func savingsOf(ctx context.Context, c *client.Client, project string, s *client.
 			out[a.ID] = line
 		}
 	}
-	for _, d := range s.Instances {
+	for _, d := range s.Postgres {
 		if d.Load == nil || d.Load.Suggest == nil || d.Load.CPU == nil || d.Load.Memory == nil {
 			continue
 		}
-		now := client.QuoteInstance{CPU: formatMillicores(d.Load.CPU.Limit), Memory: quantityOf(d.Load.Memory.Limit), Pooler: d.Pooler}
-		then := client.QuoteInstance{CPU: d.Load.Suggest.CPU, Memory: d.Load.Suggest.Memory, Pooler: d.Pooler}
-		if line := savingsLine(quote, client.QuoteRequest{Instance: &now}, client.QuoteRequest{Instance: &then}); line != "" {
+		now := client.QuotePostgres{CPU: formatMillicores(d.Load.CPU.Limit), Memory: quantityOf(d.Load.Memory.Limit), Pooler: d.Pooler}
+		then := client.QuotePostgres{CPU: d.Load.Suggest.CPU, Memory: d.Load.Suggest.Memory, Pooler: d.Pooler}
+		if line := savingsLine(quote, client.QuoteRequest{Postgres: &now}, client.QuoteRequest{Postgres: &then}); line != "" {
 			out[d.ID] = line
 		}
 	}

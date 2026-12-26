@@ -13,8 +13,8 @@ import (
 var instanceDatabaseCmd = &cobra.Command{
 	Use:     "database",
 	Aliases: []string{"databases", "db"},
-	Short:   "Manage the databases an instance holds",
-	Long: `An instance holds one to ten databases. Each has an owner role named
+	Short:   "Manage the databases a Postgres instance holds",
+	Long: `A Postgres instance holds one to ten databases. Each has an owner role named
 after it and a credential of its own, kept as project secrets an app
 references, and only its owner can connect to it.
 
@@ -23,8 +23,8 @@ platform backs up, mirrors and drills the databases it knows about.`,
 }
 
 var instanceDatabaseCreateCmd = &cobra.Command{
-	Use:   "create <instance> <name>",
-	Short: "Create a database in an instance, with its own owner and credential",
+	Use:   "create <postgres> <name>",
+	Short: "Create a database in a Postgres instance, with its own owner and credential",
 	Args:  cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := getClient()
@@ -32,7 +32,7 @@ var instanceDatabaseCreateCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		d, err := c.CreateInstanceDatabase(context.Background(), id, client.CreateInstanceDatabaseRequest{Name: args[1]})
+		d, err := c.CreatePostgresDatabase(context.Background(), id, client.CreatePostgresDatabaseRequest{Name: args[1]})
 		if err != nil {
 			return err
 		}
@@ -41,15 +41,15 @@ var instanceDatabaseCreateCmd = &cobra.Command{
 		}
 		fmt.Println(renderInfoBox("Database Created", instanceDatabaseRows(args[0], d)))
 		fmt.Println()
-		fmt.Println(mutedStyle.Render("  Connect to it with: fpcloud instance connect " + args[0] + " --database " + d.Name))
+		fmt.Println(mutedStyle.Render("  Connect to it with: fpcloud postgres connect " + args[0] + " --database " + d.Name))
 		return nil
 	},
 }
 
 var instanceDatabaseListCmd = &cobra.Command{
-	Use:     "list <instance>",
+	Use:     "list <postgres>",
 	Aliases: []string{"ls"},
-	Short:   "List the databases an instance holds",
+	Short:   "List the databases a Postgres instance holds",
 	Args:    cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := getClient()
@@ -57,7 +57,7 @@ var instanceDatabaseListCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		held, err := c.ListInstanceDatabases(context.Background(), id)
+		held, err := c.ListPostgresDatabases(context.Background(), id)
 		if err != nil {
 			return err
 		}
@@ -71,7 +71,7 @@ var instanceDatabaseListCmd = &cobra.Command{
 }
 
 var instanceDatabaseGetCmd = &cobra.Command{
-	Use:   "get <instance> <name>",
+	Use:   "get <postgres> <name>",
 	Short: "Show one database, its secrets and the apps that reference them",
 	Args:  cobra.ExactArgs(2),
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -80,7 +80,7 @@ var instanceDatabaseGetCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		d, err := c.GetInstanceDatabase(context.Background(), id, args[1])
+		d, err := c.GetPostgresDatabase(context.Background(), id, args[1])
 		if err != nil {
 			return err
 		}
@@ -93,7 +93,7 @@ var instanceDatabaseGetCmd = &cobra.Command{
 }
 
 var instanceDatabaseDeleteCmd = &cobra.Command{
-	Use:     "delete <instance> <name>",
+	Use:     "delete <postgres> <name>",
 	Aliases: []string{"rm"},
 	Short:   "Delete a database, its owner role and its credential",
 	Args:    cobra.ExactArgs(2),
@@ -114,7 +114,7 @@ var instanceDatabaseDeleteCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		d, err := c.DeleteInstanceDatabase(context.Background(), id, args[1])
+		d, err := c.DeletePostgresDatabase(context.Background(), id, args[1])
 		if err != nil {
 			return err
 		}
@@ -126,9 +126,9 @@ var instanceDatabaseDeleteCmd = &cobra.Command{
 	},
 }
 
-func instanceDatabaseRows(instance string, d *client.InstanceDatabase) [][]string {
+func instanceDatabaseRows(instance string, d *client.PostgresDatabase) [][]string {
 	return [][]string{
-		{"Instance", instance},
+		{"Postgres", instance},
 		{"Name", d.Name},
 		{"Owner", d.Owner},
 		{"Status", d.Status},

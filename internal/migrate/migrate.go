@@ -48,14 +48,29 @@ type CommandRename struct {
 	To   []string
 }
 
+type AttributeRemoval struct {
+	Kind Kind
+	Type string
+	Name string
+	Note string
+}
+
+type FlagRemoval struct {
+	Commands [][]string
+	Flags    []string
+	Note     string
+}
+
 type Migration struct {
 	Release     string
 	Summary     string
 	Resources   []TypeRename
 	DataSources []TypeRename
 	Attributes  []AttributeRename
+	Removed     []AttributeRemoval
 	Values      []ValueRename
 	Commands    []CommandRename
+	Flags       []FlagRemoval
 }
 
 type Options struct {
@@ -75,6 +90,8 @@ type Finding struct {
 	Line        int
 	Found       string
 	Replacement string
+	Release     string
+	Note        string
 }
 
 type Result struct {
@@ -126,6 +143,7 @@ func Run(dir string, opts Options) (Result, error) {
 	}
 
 	for _, files := range modules {
+		res.Findings = append(res.Findings, removalFindings(files, res.Applied)...)
 		for _, m := range res.Applied {
 			apply(files, m)
 		}
@@ -153,10 +171,17 @@ func Run(dir string, opts Options) (Result, error) {
 		}
 	}
 
-	res.Findings, err = scanScripts(dir, registry)
+	sort.SliceStable(res.Findings, func(i, j int) bool {
+		if res.Findings[i].Path != res.Findings[j].Path {
+			return res.Findings[i].Path < res.Findings[j].Path
+		}
+		return res.Findings[i].Line < res.Findings[j].Line
+	})
+	scripts, err := scanScripts(dir, registry)
 	if err != nil {
 		return res, err
 	}
+	res.Findings = append(res.Findings, scripts...)
 
 	if opts.Write {
 		for _, c := range res.Changes {
@@ -410,6 +435,19 @@ func blocks(files []*parsed, kind string) []ref {
 }
 
 func apply(files []*parsed, m Migration) {
+	for _, a := range m.Removed {
+		kind := "resource"
+		if a.Kind == DataKind {
+			kind = "data"
+		}
+		for _, r := range blocks(files, kind) {
+			labels := r.block.Labels()
+			if len(labels) == 2 && labels[0] == a.Type {
+				r.block.Body().RemoveAttribute(a.Name)
+			}
+		}
+	}
+
 	for _, a := range m.Attributes {
 		kind := "resource"
 		if a.Kind == DataKind {
@@ -437,9 +475,12 @@ func apply(files []*parsed, m Migration) {
 
 	for _, f := range files {
 		for _, b := range f.file.Body().Blocks() {
-			skip := ""
-			if b.Type() == "moved" || b.Type() == "removed" {
-				skip = "from"
+			skip := map[string]bool{}
+			switch b.Type() {
+			case "moved":
+				skip = map[string]bool{"from": true, "to": true}
+			case "removed":
+				skip = map[string]bool{"from": true}
 			}
 			renameReferences(b.Body(), skip, m)
 		}
@@ -515,15 +556,15 @@ func rewriteValue(tokens hclwrite.Tokens, v ValueRename) {
 	}
 }
 
-func renameReferences(body *hclwrite.Body, skip string, m Migration) {
+func renameReferences(body *hclwrite.Body, skip map[string]bool, m Migration) {
 	for name, attr := range body.Attributes() {
-		if name == skip {
+		if skip[name] {
 			continue
 		}
 		renameTraversals(attr.Expr(), m)
 	}
 	for _, b := range body.Blocks() {
-		renameReferences(b.Body(), "", m)
+		renameReferences(b.Body(), nil, m)
 	}
 }
 

@@ -9,7 +9,7 @@ import (
 
 // A degraded instance says why on the read that says it is degraded.
 func TestDBGetListsADegradedDatabasesProblem(t *testing.T) {
-	rows := dbDetailRows(&client.Instance{
+	rows := dbDetailRows(&client.Postgres{
 		Name:   "stats-db",
 		Status: "degraded",
 		Problems: []client.StatusProblem{{
@@ -34,7 +34,7 @@ func TestDBGetListsADegradedDatabasesProblem(t *testing.T) {
 		t.Errorf("the problem belongs directly under the status: status at %d, problem at %d", status, problem)
 	}
 
-	for _, row := range dbDetailRows(&client.Instance{Name: "main", Status: "running"}, "host:5432") {
+	for _, row := range dbDetailRows(&client.Postgres{Name: "main", Status: "running"}, "host:5432") {
 		if row[0] == "Problem" {
 			t.Errorf("a healthy instance lists no problem, got %q", row[1])
 		}

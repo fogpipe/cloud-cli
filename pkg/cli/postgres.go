@@ -12,9 +12,8 @@ import (
 )
 
 var dbCmd = &cobra.Command{
-	Use:     "instance",
-	Aliases: []string{"instances"},
-	Short:   "Manage Postgres instances",
+	Use:   "postgres",
+	Short: "Manage Postgres instances",
 }
 
 // resolveInstanceID turns a user-supplied instance reference (name or id) into a
@@ -22,7 +21,7 @@ var dbCmd = &cobra.Command{
 // looked up in the current project, where instance names are unique.
 func resolveInstanceID(c *client.Client, ref string) (string, error) {
 	if ref == "" {
-		return "", fmt.Errorf("instance name or id is required")
+		return "", fmt.Errorf("postgres name or id is required")
 	}
 	if looksLikeUUID(ref) {
 		return ref, nil
@@ -31,7 +30,7 @@ func resolveInstanceID(c *client.Client, ref string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve instance %q: %w", ref, err)
 	}
-	dbs, err := c.ListInstances(context.Background(), project)
+	dbs, err := c.ListPostgres(context.Background(), project)
 	if err != nil {
 		return "", err
 	}
@@ -40,12 +39,12 @@ func resolveInstanceID(c *client.Client, ref string) (string, error) {
 			return d.ID, nil
 		}
 	}
-	return "", notFoundf("instance %q not found in project %q", ref, project)
+	return "", notFoundf("Postgres instance %q not found in project %q", ref, project)
 }
 
 var dbCreateCmd = &cobra.Command{
 	Use:   "create <name>",
-	Short: "Create a new PostgreSQL instance",
+	Short: "Create a Postgres instance",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		projectID, err := requireProject()
@@ -64,7 +63,7 @@ var dbCreateCmd = &cobra.Command{
 		c := getClient()
 		if estimating(cmd) {
 			q, err := c.Quote(context.Background(), projectID, client.QuoteRequest{
-				Instance: &client.QuoteInstance{CPU: cpu, Memory: memory, Storage: storage, Pooler: pooler},
+				Postgres: &client.QuotePostgres{CPU: cpu, Memory: memory, Storage: storage, Pooler: pooler},
 			})
 			if err != nil {
 				return err
@@ -72,10 +71,10 @@ var dbCreateCmd = &cobra.Command{
 			return printQuote(q)
 		}
 
-		var db *client.Instance
+		var db *client.Postgres
 		var createErr error
 		action := func() {
-			db, createErr = c.CreateInstance(context.Background(), projectID, client.CreateInstanceRequest{
+			db, createErr = c.CreatePostgres(context.Background(), projectID, client.CreatePostgresRequest{
 				Name:        args[0],
 				Database:    database,
 				DisplayName: displayName,
@@ -118,7 +117,7 @@ var dbCreateCmd = &cobra.Command{
 		if addr := dbAddress(db); addr != "" {
 			pairs = append(pairs, []string{"Address", addr})
 		}
-		fmt.Println(renderInfoBox("Instance Created", pairs))
+		fmt.Println(renderInfoBox("Postgres Created", pairs))
 		printInstanceNextSteps(db)
 		return nil
 	},
@@ -126,7 +125,7 @@ var dbCreateCmd = &cobra.Command{
 
 var dbListCmd = &cobra.Command{
 	Use:     "list",
-	Short:   "List all instances in the current project",
+	Short:   "List the Postgres instances in the current project",
 	Aliases: []string{"ls"},
 	RunE: func(cmd *cobra.Command, args []string) error {
 		projectID, err := requireProject()
@@ -135,7 +134,7 @@ var dbListCmd = &cobra.Command{
 		}
 
 		c := getClient()
-		dbs, err := c.ListInstances(context.Background(), projectID)
+		dbs, err := c.ListPostgres(context.Background(), projectID)
 		if err != nil {
 			return err
 		}
@@ -151,7 +150,7 @@ var dbListCmd = &cobra.Command{
 
 var dbGetCmd = &cobra.Command{
 	Use:   "get <name>",
-	Short: "Show instance details",
+	Short: "Show a Postgres instance",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := getClient()
@@ -159,7 +158,7 @@ var dbGetCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		db, err := c.GetInstance(context.Background(), id)
+		db, err := c.GetPostgres(context.Background(), id)
 		if err != nil {
 			return err
 		}
@@ -174,10 +173,10 @@ var dbGetCmd = &cobra.Command{
 			addr = mutedStyle.Render("not yet available")
 		}
 
-		fmt.Println(renderInfoBox("Instance Details", dbDetailRows(db, addr)))
+		fmt.Println(renderInfoBox("Postgres Details", dbDetailRows(db, addr)))
 		fmt.Println()
 
-		fmt.Println(mutedStyle.Render("  The password is not stored; get a live connection with: fpcloud instance connect " + db.Name))
+		fmt.Println(mutedStyle.Render("  The password is not stored; get a live connection with: fpcloud postgres connect " + db.Name))
 		fmt.Println(mutedStyle.Render("  Reads can go to the standby at the read address; they may be stale, so never read your own write there."))
 		return nil
 	},
@@ -202,13 +201,13 @@ func renderReplicationLag(seconds *float64) string {
 
 var dbDeleteCmd = &cobra.Command{
 	Use:   "delete <name>",
-	Short: "Delete an instance",
+	Short: "Delete a Postgres instance",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		yes, _ := cmd.Flags().GetBool("yes")
 		if !yes {
 			ok, err := confirm(
-				fmt.Sprintf("Delete instance %q?", args[0]),
+				fmt.Sprintf("Delete Postgres instance %q?", args[0]),
 				"This action cannot be undone. All data will be lost.",
 				"Yes, delete")
 			if err != nil {
@@ -224,7 +223,7 @@ var dbDeleteCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		if _, err := c.DeleteInstance(context.Background(), id); err != nil {
+		if _, err := c.DeletePostgres(context.Background(), id); err != nil {
 			return err
 		}
 
@@ -234,7 +233,7 @@ var dbDeleteCmd = &cobra.Command{
 		// until the teardown has finished.
 		fmt.Println(successBox.Render(
 			lipgloss.NewStyle().Bold(true).Foreground(colorSuccess).Render("✓") +
-				fmt.Sprintf(" Instance %q is being deleted. Its name is free again once the teardown finishes.", args[0]),
+				fmt.Sprintf(" Postgres %q is being deleted. Its name is free again once the teardown finishes.", args[0]),
 		))
 		return nil
 	},
@@ -243,7 +242,7 @@ var dbDeleteCmd = &cobra.Command{
 var dbRotatePasswordCmd = &cobra.Command{
 	Use:   "rotate-password <name>",
 	Short: "Issue the instance a new password and roll every app onto it",
-	Long: `Rotate an instance's password.
+	Long: `Rotate a Postgres instance's password.
 
 A credential that cannot be rotated cannot be revoked: any copy of the
 password — Terraform state, a CI log, a screenshot — is valid for the life of
@@ -256,7 +255,7 @@ connections the moment the new one is live; sessions already open keep
 running until they close.
 
 Nothing prints the new password: an app has it through the mounted secret,
-and ` + "`fpcloud instance connect`" + ` reads a live credential whenever you need one
+and ` + "`fpcloud postgres connect`" + ` reads a live credential whenever you need one
 (ADR-281). Anything outside the platform that held the old one — a local
 psql, another service — has stopped working, which is the point.`,
 	Args: cobra.ExactArgs(1),
@@ -264,7 +263,7 @@ psql, another service — has stopped working, which is the point.`,
 		yes, _ := cmd.Flags().GetBool("yes")
 		if !yes {
 			ok, err := confirm(
-				fmt.Sprintf("Rotate the password of instance %q?", args[0]),
+				fmt.Sprintf("Rotate the password of Postgres instance %q?", args[0]),
 				"Every app in the project is rolled onto the new password. Anything else holding the old one stops authenticating.",
 				"Yes, rotate")
 			if err != nil {
@@ -280,7 +279,7 @@ psql, another service — has stopped working, which is the point.`,
 		if err != nil {
 			return err
 		}
-		db, err := c.RotateInstancePassword(context.Background(), id)
+		db, err := c.RotatePostgresPassword(context.Background(), id)
 		if err != nil {
 			return err
 		}
@@ -288,7 +287,7 @@ psql, another service — has stopped working, which is the point.`,
 			return renderData(db)
 		}
 		fmt.Println(renderInfoBox("Password Rotated", [][]string{
-			{"Instance", db.Name},
+			{"Postgres", db.Name},
 			{"Secrets", orDash(ownedSecretsRow(db.Secrets))},
 			{"Rolled", orDash(strings.Join(db.UsedBy, ", "))},
 		}))
@@ -299,7 +298,7 @@ psql, another service — has stopped working, which is the point.`,
 
 var dbBackupCmd = &cobra.Command{
 	Use:   "backup",
-	Short: "Manage instance backups",
+	Short: "Manage a Postgres instance's backups",
 }
 
 var dbBackupCreateCmd = &cobra.Command{
@@ -311,7 +310,7 @@ var dbBackupCreateCmd = &cobra.Command{
 
 var dbBackupListCmd = &cobra.Command{
 	Use:     "list <name>",
-	Short:   "List backups for an instance",
+	Short:   "List backups for a Postgres instance",
 	Aliases: []string{"ls"},
 	Args:    cobra.ExactArgs(1),
 	RunE:    runDBBackupList,
@@ -389,7 +388,7 @@ func runDBBackupCreate(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	var backup *client.InstanceBackup
+	var backup *client.PostgresBackup
 	var backupErr error
 	action := func() {
 		backup, backupErr = c.CreateBackup(context.Background(), id)
@@ -420,7 +419,7 @@ func runDBBackupCreate(cmd *cobra.Command, args []string) error {
 var dbBackupDestCmd = &cobra.Command{
 	Use:     "destination",
 	Aliases: []string{"dest"},
-	Short:   "Manage an instance's external (bring-your-own-bucket) backup destination",
+	Short:   "Manage a Postgres instance's external (bring-your-own-bucket) backup destination",
 }
 
 var dbBackupDestSetCmd = &cobra.Command{
@@ -585,13 +584,13 @@ var dbBackupConfigShowCmd = &cobra.Command{
 var dbBackupConfigSetCmd = &cobra.Command{
 	Use:   "set <name>",
 	Short: "Change the backup schedule or retention",
-	Long: `Change an instance's backup configuration. A flag you leave out keeps its
+	Long: `Change a Postgres instance's backup configuration. A flag you leave out keeps its
 value, so setting the retention never touches the schedule. Setting a schedule
 turns scheduled backups on; an empty value restores the platform's default for
-that flag. "fpcloud instance backup config show" prints what is set.`,
-	Example: `  fpcloud instance backup config set mydb --schedule "0 3 * * 0"
-  fpcloud instance backup config set mydb --retention 14d
-  fpcloud instance backup config set mydb --disable`,
+that flag. "fpcloud postgres backup config show" prints what is set.`,
+	Example: `  fpcloud postgres backup config set mydb --schedule "0 3 * * 0"
+  fpcloud postgres backup config set mydb --retention 14d
+  fpcloud postgres backup config set mydb --disable`,
 	Args: cobra.ExactArgs(1),
 	RunE: runDBBackupConfigSet,
 }
@@ -738,7 +737,7 @@ func validateRestoreFlags(external bool, target, pit, database string) error {
 
 var dbRestoreCmd = &cobra.Command{
 	Use:   "restore <name>",
-	Short: "Restore an instance from backup",
+	Short: "Restore a Postgres instance from backup",
 	Args:  cobra.ExactArgs(1),
 	RunE: func(cmd *cobra.Command, args []string) error {
 		target, _ := cmd.Flags().GetString("target")
@@ -764,7 +763,7 @@ var dbRestoreCmd = &cobra.Command{
 			yes, _ := cmd.Flags().GetBool("yes")
 			if !yes {
 				ok, err := confirm(
-					fmt.Sprintf("Overwrite instance %q from the external bucket?", args[0]),
+					fmt.Sprintf("Overwrite Postgres instance %q from the external bucket?", args[0]),
 					"The dump is restored over this instance. Everything it holds now is replaced and cannot be recovered.",
 					"Yes, overwrite")
 				if err != nil {
@@ -796,10 +795,10 @@ var dbRestoreCmd = &cobra.Command{
 			return nil
 		}
 
-		var restored *client.Instance
+		var restored *client.Postgres
 		var restoreErr error
 		action := func() {
-			restored, restoreErr = c.RestoreInstance(context.Background(), id, client.RestoreRequest{
+			restored, restoreErr = c.RestorePostgres(context.Background(), id, client.RestoreRequest{
 				PointInTime: pit,
 				TargetName:  target,
 			})
@@ -818,7 +817,7 @@ var dbRestoreCmd = &cobra.Command{
 			return renderData(restored)
 		}
 
-		fmt.Println(renderInfoBox("Instance Restored", [][]string{
+		fmt.Println(renderInfoBox("Postgres Restored", [][]string{
 			{"ID", mutedStyle.Render(restored.ID)},
 			{"Name", restored.Name},
 			{"Status", renderStatus(restored.Status)},
@@ -839,12 +838,12 @@ var dbUpdateCmd = &cobra.Command{
 		if err != nil {
 			return err
 		}
-		existing, err := c.GetInstance(context.Background(), id)
+		existing, err := c.GetPostgres(context.Background(), id)
 		if err != nil {
 			return err
 		}
 
-		req := client.UpdateInstanceRequest{}
+		req := client.UpdatePostgresRequest{}
 		req.DisplayName, _ = cmd.Flags().GetString("display-name")
 		req.CPU, _ = cmd.Flags().GetString("cpu")
 		req.Memory, _ = cmd.Flags().GetString("memory")
@@ -861,7 +860,7 @@ var dbUpdateCmd = &cobra.Command{
 		if estimating(cmd) {
 			// What the instance would run under after the change: the
 			// request's fields over the ones it keeps.
-			want := client.QuoteInstance{
+			want := client.QuotePostgres{
 				CPU:     firstNonEmpty(req.CPU, existing.CPU),
 				Memory:  firstNonEmpty(req.Memory, existing.Memory),
 				Storage: firstNonEmpty(req.Storage, existing.Storage),
@@ -870,13 +869,13 @@ var dbUpdateCmd = &cobra.Command{
 			if req.Pooler != nil {
 				want.Pooler = *req.Pooler
 			}
-			q, err := c.Quote(context.Background(), existing.ProjectID, client.QuoteRequest{Instance: &want})
+			q, err := c.Quote(context.Background(), existing.ProjectID, client.QuoteRequest{Postgres: &want})
 			if err != nil {
 				return err
 			}
 			return printQuote(q)
 		}
-		db, err := c.UpdateInstance(context.Background(), existing.ID, req)
+		db, err := c.UpdatePostgres(context.Background(), existing.ID, req)
 		if err != nil {
 			return err
 		}
@@ -884,7 +883,7 @@ var dbUpdateCmd = &cobra.Command{
 		if isStructured(rootCmd.Flag("output").Value.String()) {
 			return renderData(db)
 		}
-		fmt.Println(renderInfoBox("Instance Updated", [][]string{
+		fmt.Println(renderInfoBox("Postgres Updated", [][]string{
 			{"ID", mutedStyle.Render(db.ID)},
 			{"Name", db.Name},
 			{"Database", db.Database},
@@ -913,7 +912,7 @@ func addBackupDestSetFlags(cmd *cobra.Command) {
 	cmd.Flags().String("bucket", "", "Destination bucket name (required)")
 	cmd.Flags().String("region", "", "Bucket region (aws; s3 optional, e.g. 'auto' for R2)")
 	cmd.Flags().String("prefix", "", "Optional key prefix within the bucket")
-	cmd.Flags().Bool("flat-layout", false, "Skip the <project>/<instance> nesting fpcloud adds after prefix (bucket root when prefix is also empty)")
+	cmd.Flags().Bool("flat-layout", false, "Skip the <project>/<postgres> nesting fpcloud adds after prefix (bucket root when prefix is also empty)")
 	cmd.Flags().String("role-arn", "", "AWS IAM role ARN assumed via web identity (aws)")
 	cmd.Flags().String("wif-provider", "", "GCP workload-identity provider resource (gcp)")
 	cmd.Flags().String("service-account", "", "GCP target service-account email (gcp)")
@@ -927,10 +926,10 @@ func init() {
 	// Empty, not a pinned major: the platform's current default is the server's
 	// to state, and a default baked in here silently overrode it — a CLI still
 	// sending 17 kept every new instance off the version extensions need.
-	dbCreateCmd.Flags().String("version", "", "Instance major version; empty = the platform's current default")
+	dbCreateCmd.Flags().String("version", "", "Postgres major version; empty = the platform's current default")
 	estimateFlag(dbCreateCmd)
 	dbCreateCmd.Flags().String("display-name", "", "Cosmetic label (defaults to the name)")
-	dbCreateCmd.Flags().String("database", "", "Name of the instance's first database, and of the role that owns it; defaults to the instance's name")
+	dbCreateCmd.Flags().String("database", "", "Name of the instance's first database, and of the role that owns it; defaults to the instance's name, hyphens included")
 	dbCreateCmd.Flags().String("cpu", "", "CPU request/limit per instance (e.g. 500m); default 250m")
 	dbCreateCmd.Flags().String("memory", "", "Memory request/limit per instance (e.g. 2Gi); default 512Mi")
 	dbCreateCmd.Flags().String("storage", "", "Persistent storage size (e.g. 20Gi); default 10Gi")
@@ -980,22 +979,22 @@ func flagBool(cmd *cobra.Command, name string) bool {
 	return v
 }
 
-// dbAddress renders an instance's cluster-internal address. It is not reachable
-// from a workstation — `instance connect` tunnels to it — but naming it is how an
+// dbAddress renders a Postgres instance's cluster-internal address. It is not reachable
+// from a workstation — `postgres connect` tunnels to it — but naming it is how an
 // operator or an in-cluster consumer wires anything up by hand.
 // printInstanceNextSteps follows the box of a create, restore or rotate with
-// the two things a person can do with an instance, since the box carries no
+// the two things a person can do with a Postgres instance, since the box carries no
 // credential (ADR-281): hand it to an app by mounting the owner secret, or
 // connect to it through the tunnel, which mints a credential for the caller.
-func printInstanceNextSteps(db *client.Instance) {
+func printInstanceNextSteps(db *client.Postgres) {
 	fmt.Println()
 	if url := db.Secrets["url"]; url != "" {
 		fmt.Println(mutedStyle.Render("  Hand it to an app:  fpcloud app env set <app> DATABASE_URL --from-secret " + url))
 	}
-	fmt.Println(mutedStyle.Render("  Connect yourself:   fpcloud instance connect " + db.Name))
+	fmt.Println(mutedStyle.Render("  Connect yourself:   fpcloud postgres connect " + db.Name))
 }
 
-func dbAddress(db *client.Instance) string {
+func dbAddress(db *client.Postgres) string {
 	if db.Host == "" {
 		return ""
 	}
@@ -1008,7 +1007,7 @@ func dbAddress(db *client.Instance) string {
 // dbReadAddress renders the replica endpoint's address, on the same port as the
 // primary. Empty when the cluster could not be read, which orDash renders as a
 // dash rather than as an address that does not exist.
-func dbReadAddress(db *client.Instance) string {
+func dbReadAddress(db *client.Postgres) string {
 	if db.ReadHost == "" {
 		return ""
 	}
@@ -1020,7 +1019,7 @@ func dbReadAddress(db *client.Instance) string {
 
 // dbPoolAddress renders the pooler's address, on the same port as the primary.
 // Empty while the pooler is off.
-func dbPoolAddress(db *client.Instance) string {
+func dbPoolAddress(db *client.Postgres) string {
 	if db.PoolHost == "" {
 		return ""
 	}
@@ -1039,10 +1038,10 @@ func orDash(v string) string {
 	return v
 }
 
-// dbDetailRows is what `instance get` prints about an instance. A problem is listed
+// dbDetailRows is what `postgres get` prints about a Postgres instance. A problem is listed
 // straight under the status it explains: `degraded` alone says something is
 // wrong and not what, and the reason is on the same read.
-func dbDetailRows(db *client.Instance, addr string) [][]string {
+func dbDetailRows(db *client.Postgres, addr string) [][]string {
 	rows := [][]string{
 		{"ID", mutedStyle.Render(db.ID)},
 		{"Name", db.Name},

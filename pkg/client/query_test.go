@@ -27,7 +27,7 @@ func TestAParameterThatDoesNotParseIsNamed(t *testing.T) {
 	var q AuditQuery
 	assert.EqualError(t, DecodeQuery(url.Values{"limit": {"ten"}}, &q), `limit: "ten" is not a whole number`)
 
-	var c InstanceConnectionQuery
+	var c PostgresConnectionQuery
 	assert.EqualError(t, DecodeQuery(url.Values{"read_only": {"yes"}}, &c), `read_only: "yes" is not true or false`)
 }
 

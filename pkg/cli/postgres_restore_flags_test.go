@@ -27,7 +27,7 @@ func TestValidateRestoreFlags(t *testing.T) {
 		require.NoError(t, validateRestoreFlags(true, "", "", "vikunja"))
 	})
 
-	t.Run("an instance without external is refused", func(t *testing.T) {
+	t.Run("a Postgres instance without external is refused", func(t *testing.T) {
 		err := validateRestoreFlags(false, "mydb-recovered", "", "vikunja")
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "--external")

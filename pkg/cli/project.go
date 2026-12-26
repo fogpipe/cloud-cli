@@ -327,7 +327,7 @@ var projectDeleteCmd = &cobra.Command{
 		if !yes {
 			ok, err := confirm(
 				fmt.Sprintf("Delete project %s?", label),
-				"Deletes its apps, instances, and its buckets INCLUDING every object in them\n"+
+				"Deletes its apps, Postgres instances, and its buckets INCLUDING every object in them\n"+
 					"(website files included), plus the backups of its instances.\n"+
 					"This action cannot be undone.",
 				"Yes, delete")
