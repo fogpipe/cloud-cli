@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -161,6 +163,34 @@ var runnerShowCmd = &cobra.Command{
 		fmt.Println(mutedStyle.Render(runnerUseNote(runner)))
 		fmt.Println()
 		return nil
+	},
+}
+
+var runnerListCmd = &cobra.Command{
+	Use:     "list",
+	Aliases: []string{"ls"},
+	Short:   "List the project's runner, or every project's with --org-wide",
+	Args:    cobra.NoArgs,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		c := getClient()
+		return scopedList[*client.Runner]{
+			what: "runners", org: c.ListRunnersInOrg,
+			project: func(ctx context.Context, projectID string) ([]*client.Runner, error) {
+				runner, err := c.GetRunner(ctx, projectID)
+				if errors.Is(err, client.ErrNotFound) {
+					return []*client.Runner{}, nil
+				}
+				if err != nil {
+					return nil, err
+				}
+				return []*client.Runner{runner}, nil
+			},
+			projectID: func(r *client.Runner) string { return r.ProjectID },
+			headers:   []string{"RUNS-ON", "SIZE", "MAX", "ACTIVE", "STATUS"},
+			row: func(r *client.Runner) []string {
+				return []string{strings.Join(r.Labels, ", "), r.Size, strconv.Itoa(r.MaxRunners), runnerActivity(r), renderStatus(r.Status)}
+			},
+		}.run(cmd)
 	},
 }
 
@@ -669,6 +699,7 @@ func init() {
 	runnerRestartCmd.Flags().Bool("force", false, "Recycle at once, killing any job a runner pod is running (default: let running jobs finish)")
 	runnerRestartCmd.Flags().BoolP("yes", "y", false, "Skip the confirmation prompt on --force")
 	runnerRestartCmd.Flags().Bool("no-wait", false, "Return once the restart is accepted instead of waiting for it to finish")
-	runnerCmd.AddCommand(runnerCreateCmd, runnerShowCmd, runnerUpdateCmd, runnerDeleteCmd, runnerRestartCmd)
+	addOrgWideFlag(runnerListCmd)
+	runnerCmd.AddCommand(runnerCreateCmd, runnerListCmd, runnerShowCmd, runnerUpdateCmd, runnerDeleteCmd, runnerRestartCmd)
 	rootCmd.AddCommand(runnerCmd)
 }

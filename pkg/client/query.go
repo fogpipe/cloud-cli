@@ -174,3 +174,13 @@ type JobLogsQuery struct {
 type GitHubConnectQuery struct {
 	Account string `query:"account"`
 }
+
+// IncludeProjects asks an organization's list of a kind the organization can
+// own itself for its projects' rows as well.
+const IncludeProjects = "projects"
+
+// OrgScopeQuery widens an organization's secrets or service accounts from its
+// own to its projects' too.
+type OrgScopeQuery struct {
+	Include string `query:"include"`
+}

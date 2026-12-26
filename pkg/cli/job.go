@@ -210,24 +210,17 @@ var jobCreateCmd = &cobra.Command{
 var jobListCmd = &cobra.Command{
 	Use:     "list",
 	Aliases: []string{"ls"},
-	Short:   "List scheduled jobs",
+	Short:   "List the scheduled jobs in the current project, or in every project with --org-wide",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		project, err := requireProject()
-		if err != nil {
-			return err
-		}
 		c := getClient()
-		jobs, err := c.ListJobs(context.Background(), project)
-		if err != nil {
-			return err
-		}
-
-		rows := make([][]string, len(jobs))
-		for i, j := range jobs {
-			rows[i] = []string{j.Name, j.Schedule, j.Timezone, jobTargetSummary(j), scheduleState(j), lastRunSummary(j.LastRun)}
-		}
-		render([]string{"NAME", "SCHEDULE", "TZ", "TARGET", "STATE", "LAST RUN"}, rows, jobs)
-		return nil
+		return scopedList[*client.Job]{
+			what: "jobs", project: c.ListJobs, org: c.ListJobsInOrg,
+			projectID: func(j *client.Job) string { return j.ProjectID },
+			headers:   []string{"NAME", "SCHEDULE", "TZ", "TARGET", "STATE", "LAST RUN"},
+			row: func(j *client.Job) []string {
+				return []string{j.Name, j.Schedule, j.Timezone, jobTargetSummary(j), scheduleState(j), lastRunSummary(j.LastRun)}
+			},
+		}.run(cmd)
 	},
 }
 
@@ -663,6 +656,7 @@ func init() {
 	jobRunCmd.Flags().Int("wait-timeout", 300, "Seconds to wait with --wait")
 	jobLogsCmd.Flags().String("run", "", "Run name (default: the most recent run)")
 
+	addOrgWideFlag(jobListCmd)
 	jobCmd.AddCommand(jobCreateCmd, jobListCmd, jobShowCmd, jobUpdateCmd, jobDeleteCmd, jobRunCmd, jobRunsCmd, jobLogsCmd)
 	rootCmd.AddCommand(jobCmd)
 }

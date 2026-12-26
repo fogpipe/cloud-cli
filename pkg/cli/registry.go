@@ -182,27 +182,20 @@ var registryReposCmd = &cobra.Command{
 var registryReposListCmd = &cobra.Command{
 	Use:     "list",
 	Aliases: []string{"ls"},
-	Short:   "List image repositories in the current project",
+	Short:   "List the image repositories in the current project, or in every project with --org-wide",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		projectID, err := requireProject()
-		if err != nil {
-			return err
-		}
-		repos, err := getClient().ListRegistryRepositories(context.Background(), projectID)
-		if err != nil {
-			return err
-		}
-		// The size is what the registry holds for the repository right now,
-		// deduplicated — the reading the org's registry ceiling is refused
-		// against (ADR-128), so a tenant told to delete images can see which
-		// (fogpipe/cloud-workspace#284). A repository the registry could not
-		// size says so rather than reading as empty.
-		rows := make([][]string, len(repos))
-		for i, r := range repos {
-			rows[i] = []string{r.Name, repoSize(r)}
-		}
-		render([]string{"REPOSITORY", "SIZE"}, rows, repos)
-		return nil
+		c := getClient()
+		return scopedList[client.RegistryRepository]{
+			what: "repositories", project: c.ListRegistryRepositories, org: c.ListRepositoriesInOrg,
+			projectID: func(r client.RegistryRepository) string { return r.ProjectID },
+			headers:   []string{"REPOSITORY", "SIZE"},
+			// The size is what the registry holds for the repository right now,
+			// deduplicated: the reading the org's registry ceiling is refused
+			// against, so a tenant told to delete images can see which. A
+			// repository the registry could not size says so rather than
+			// reading as empty.
+			row: func(r client.RegistryRepository) []string { return []string{r.Name, repoSize(r)} },
+		}.run(cmd)
 	},
 }
 
@@ -862,6 +855,7 @@ var registryVisibilitySetCmd = &cobra.Command{
 }
 
 func init() {
+	addOrgWideFlag(registryReposListCmd)
 	registryReposCmd.AddCommand(registryReposListCmd)
 	registryTagsCmd.AddCommand(registryTagsListCmd, registryTagsDeleteCmd)
 

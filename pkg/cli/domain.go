@@ -105,7 +105,7 @@ var domainRemoveCmd = &cobra.Command{
 
 var domainListCmd = &cobra.Command{
 	Use:     "list",
-	Short:   "List every hostname the project serves, or one app's domains with --app",
+	Short:   "List every hostname the project serves, every project's with --org-wide, or one app's domains with --app",
 	Aliases: []string{"ls"},
 	Long: `List the hostnames a project serves, whatever backs them.
 
@@ -121,20 +121,19 @@ With --app it is that app's own domains, with their routing.`,
 		c := getClient()
 
 		if appRef == "" {
-			project, err := requireProject()
-			if err != nil {
-				return err
-			}
-			status, _, err := c.ProjectStatus(context.Background(), project, "", client.LoadQuery{})
-			if err != nil {
-				return err
-			}
-			render(
-				[]string{"DOMAIN", "MODE", "STATUS", "TLS", "SERVES"},
-				domainStatusRows(status.Domains),
-				status.Domains,
-			)
-			return nil
+			return scopedList[client.DomainStatus]{
+				what: "domains", org: c.ListDomainsInOrg,
+				project: func(ctx context.Context, projectID string) ([]client.DomainStatus, error) {
+					status, _, err := c.ProjectStatus(ctx, projectID, "", client.LoadQuery{})
+					if err != nil {
+						return nil, err
+					}
+					return status.Domains, nil
+				},
+				projectID: func(d client.DomainStatus) string { return d.ProjectID },
+				headers:   []string{"DOMAIN", "MODE", "STATUS", "TLS", "SERVES"},
+				row:       domainStatusRow,
+			}.run(cmd)
 		}
 
 		appID, err := resolveAppID(c, appRef)
@@ -164,23 +163,19 @@ With --app it is that app's own domains, with their routing.`,
 	},
 }
 
-// domainStatusRows shapes the project's hostnames for a table: one row per
-// host, app- and bucket-owned alike, a platform host showing its source where
-// a custom one shows its mode, and the owner as kind/name.
-func domainStatusRows(domains []client.DomainStatus) [][]string {
-	rows := make([][]string, 0, len(domains))
-	for _, d := range domains {
-		owner := d.Owner
-		if owner != "" && d.OwnerKind != "" {
-			owner = d.OwnerKind + "/" + d.Owner
-		}
-		mode := d.Mode
-		if mode == "" {
-			mode = mutedStyle.Render(d.Source)
-		}
-		rows = append(rows, []string{d.Domain, mode, renderStatus(d.Status), tlsLabel(d.TLSStatus), owner})
+// domainStatusRow shapes one hostname for a table, app- and bucket-owned
+// alike: a platform host shows its source where a custom one shows its mode,
+// and the owner is kind/name.
+func domainStatusRow(d client.DomainStatus) []string {
+	owner := d.Owner
+	if owner != "" && d.OwnerKind != "" {
+		owner = d.OwnerKind + "/" + d.Owner
 	}
-	return rows
+	mode := d.Mode
+	if mode == "" {
+		mode = mutedStyle.Render(d.Source)
+	}
+	return []string{d.Domain, mode, renderStatus(d.Status), tlsLabel(d.TLSStatus), owner}
 }
 
 var domainStatusCmd = &cobra.Command{
@@ -426,6 +421,8 @@ func init() {
 	domainAddCmd.Flags().String("mode", "", "Attachment mode: verified (default), on_demand (no TXT ownership proof, HTTP-01 cert on pointing), or dns (TXT ownership and a DNS-01 cert, no pointing: a site moving here from another host, a host behind a TLS-terminating proxy, or *.zone)")
 	domainRemoveCmd.Flags().String("app", "", "App name or ID (required)")
 	domainListCmd.Flags().String("app", "", "List one app's domains instead of the whole project's")
+	addOrgWideFlag(domainListCmd)
+	domainListCmd.MarkFlagsMutuallyExclusive("app", "org-wide")
 	domainStatusCmd.Flags().String("app", "", "App name or ID (required)")
 	domainSetRoutesCmd.Flags().String("app", "", "App name or ID owning the domain (required)")
 	domainSetRoutesCmd.Flags().StringArray("route", nil, "Route a path prefix to another app: path=app (repeatable, e.g. /api/=api)")

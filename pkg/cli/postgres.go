@@ -125,26 +125,18 @@ var dbCreateCmd = &cobra.Command{
 
 var dbListCmd = &cobra.Command{
 	Use:     "list",
-	Short:   "List the Postgres instances in the current project",
+	Short:   "List the Postgres instances in the current project, or in every project with --org-wide",
 	Aliases: []string{"ls"},
 	RunE: func(cmd *cobra.Command, args []string) error {
-		projectID, err := requireProject()
-		if err != nil {
-			return err
-		}
-
 		c := getClient()
-		dbs, err := c.ListPostgres(context.Background(), projectID)
-		if err != nil {
-			return err
-		}
-
-		rows := make([][]string, len(dbs))
-		for i, db := range dbs {
-			rows[i] = []string{db.ID, db.Name, db.Engine, db.Version, renderStatus(db.Status)}
-		}
-		render([]string{"ID", "NAME", "ENGINE", "VERSION", "STATUS"}, rows, dbs)
-		return nil
+		return scopedList[*client.Postgres]{
+			what: "Postgres instances", project: c.ListPostgres, org: c.ListPostgresInOrg,
+			projectID: func(db *client.Postgres) string { return db.ProjectID },
+			headers:   []string{"ID", "NAME", "ENGINE", "VERSION", "STATUS"},
+			row: func(db *client.Postgres) []string {
+				return []string{db.ID, db.Name, db.Engine, db.Version, renderStatus(db.Status)}
+			},
+		}.run(cmd)
 	},
 }
 
@@ -962,6 +954,7 @@ func init() {
 		dbBackupConfigCmd, dbBackupDestCmd)
 
 	dbRotatePasswordCmd.Flags().BoolP("yes", "y", false, "Skip confirmation prompt")
+	addOrgWideFlag(dbListCmd)
 	dbCmd.AddCommand(dbCreateCmd, dbListCmd, dbGetCmd, dbUpdateCmd, dbDeleteCmd,
 		dbRotatePasswordCmd, dbBackupCmd, dbRestoreCmd)
 	rootCmd.AddCommand(dbCmd)

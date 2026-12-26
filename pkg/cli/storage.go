@@ -161,26 +161,20 @@ var storageBucketCreateCmd = &cobra.Command{
 var storageBucketListCmd = &cobra.Command{
 	Use:     "list",
 	Aliases: []string{"ls"},
-	Short:   "List buckets in the current project",
+	Short:   "List the buckets in the current project, or in every project with --org-wide",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		projectID, err := requireProject()
-		if err != nil {
-			return err
-		}
 		c := getClient()
-		buckets, err := c.ListBuckets(context.Background(), projectID)
-		if err != nil {
-			return err
-		}
-		rows := make([][]string, len(buckets))
-		for i, b := range buckets {
+		return scopedList[*client.Bucket]{
+			what: "buckets", project: c.ListBuckets, org: c.ListBucketsInOrg,
+			projectID: func(b *client.Bucket) string { return b.ProjectID },
+			headers:   []string{"NAME", "STORED", "PUBLIC", "URL", "STATUS"},
 			// PUBLIC is the one thing about a bucket a reader most needs to
-			// know and could not see here before (ADR-161): whether anyone with
+			// know: whether anyone with
 			// the URL can fetch its objects.
-			rows[i] = []string{b.Name, bucketUsage(b), yesNo(b.PublicRead), dashIfEmpty(b.URL), renderStatus(b.Status)}
-		}
-		render([]string{"NAME", "STORED", "PUBLIC", "URL", "STATUS"}, rows, buckets)
-		return nil
+			row: func(b *client.Bucket) []string {
+				return []string{b.Name, bucketUsage(b), yesNo(b.PublicRead), dashIfEmpty(b.URL), renderStatus(b.Status)}
+			},
+		}.run(cmd)
 	},
 }
 
@@ -778,6 +772,7 @@ func init() {
 
 	storageKeysDeleteCmd.Flags().BoolP("yes", "y", false, "Skip confirmation prompt")
 
+	addOrgWideFlag(storageBucketListCmd)
 	storageBucketCmd.AddCommand(
 		storageBucketCreateCmd,
 		storageBucketListCmd,

@@ -1069,7 +1069,9 @@ type SetProjectEgressRequest struct {
 // TrustBinding is a per-project OIDC federation trust binding: a repo (matched by
 // SubjectPattern) on Issuer, carrying Audience, may assume ServiceAccountID.
 type TrustBinding struct {
-	ID               string    `json:"id"`
+	ID string `json:"id"`
+	// ProjectID is the project whose service account the binding admits.
+	ProjectID        string    `json:"project_id"`
 	Issuer           string    `json:"issuer"`
 	Audience         string    `json:"audience"`
 	SubjectPattern   string    `json:"subject_pattern"`
@@ -3533,6 +3535,8 @@ type JobRunStatus struct {
 // included, not only custom ones.
 type DomainStatus struct {
 	Domain string `json:"domain"`
+	// ProjectID is the project the hostname belongs to.
+	ProjectID string `json:"project_id"`
 	// Source is "custom" for a hostname someone attached, "platform" for the one
 	// the app was given.
 	Source    string `json:"source"`

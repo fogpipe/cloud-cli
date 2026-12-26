@@ -61,40 +61,21 @@ var saCreateCmd = &cobra.Command{
 
 var saListCmd = &cobra.Command{
 	Use:   "list",
-	Short: "List service accounts",
+	Short: "List the project's service accounts, or the organization's own and every project's with --org-wide",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		projectID, err := requireProject()
-		if err != nil {
-			return err
-		}
-
 		c := getClient()
-		var accounts []*client.ServiceAccount
-		withSpinner("Fetching service accounts...", func() {
-			accounts, err = c.ListServiceAccounts(cmd.Context(), projectID)
-		})
-		if err != nil {
-			return err
-		}
-
-		headers := []string{"ID", "NAME", "EMAIL", "APP", "STATUS", "CREATED"}
-		var rows [][]string
-		for _, sa := range accounts {
-			app := sa.App
-			if app == "" {
-				app = mutedStyle.Render("-")
-			}
-			rows = append(rows, []string{
-				sa.ID,
-				sa.Name,
-				sa.Email,
-				app,
-				renderStatus(sa.Status),
-				sa.CreatedAt.Format("2006-01-02 15:04"),
-			})
-		}
-		render(headers, rows, accounts)
-		return nil
+		return scopedList[*client.ServiceAccount]{
+			what: "service accounts", project: c.ListServiceAccounts, org: c.ListServiceAccountsInOrg,
+			projectID: func(sa *client.ServiceAccount) string { return sa.ProjectID },
+			headers:   []string{"ID", "NAME", "EMAIL", "APP", "STATUS", "CREATED"},
+			row: func(sa *client.ServiceAccount) []string {
+				app := sa.App
+				if app == "" {
+					app = mutedStyle.Render("-")
+				}
+				return []string{sa.ID, sa.Name, sa.Email, app, renderStatus(sa.Status), sa.CreatedAt.Format("2006-01-02 15:04")}
+			},
+		}.run(cmd)
 	},
 }
 
@@ -743,6 +724,7 @@ func init() {
 	saCmd.AddCommand(saListOrgCmd)
 	saCmd.AddCommand(saUpdateCmd)
 	saCmd.AddCommand(saGetCmd)
+	addOrgWideFlag(saListCmd)
 	saCmd.AddCommand(saListCmd)
 	saCmd.AddCommand(saDeleteCmd)
 	saKeysCmd.AddCommand(saKeysCreateCmd, saKeysListCmd, saKeysDeleteCmd)

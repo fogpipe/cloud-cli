@@ -90,39 +90,41 @@ var secretCreateCmd = &cobra.Command{
 
 var secretListCmd = &cobra.Command{
 	Use:     "list",
-	Short:   "List the project's secrets, or the organization's with --on organization (names, never values)",
+	Short:   "List the project's secrets, the organization's own with --on organization, or both and every other project's with --org-wide (names, never values)",
 	Aliases: []string{"ls"},
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		c := getClient()
 		on, _ := cmd.Flags().GetString("on")
 		if on != "" && on != "organization" {
-			return fmt.Errorf("--on takes organization, to list the organization's secrets; leave it out for the project's")
+			return fmt.Errorf("--on takes organization, to list the organization's own secrets; leave it out for the project's")
 		}
-		var secrets []*client.Secret
+		headers := []string{"NAME", "MANAGED BY", "USED BY"}
+		row := func(sec *client.Secret) []string {
+			return []string{secretDisplayName(sec), secretOwner(sec), secretUsers(sec)}
+		}
 		if on == "organization" {
 			orgID, err := resolveOrgID(cmd)
 			if err != nil {
 				return err
 			}
-			if secrets, err = c.ListOrgSecrets(context.Background(), orgID); err != nil {
-				return err
-			}
-		} else {
-			projectID, err := requireProject()
+			secrets, err := c.ListOrgSecrets(cmd.Context(), orgID)
 			if err != nil {
 				return err
 			}
-			if secrets, err = c.ListProjectSecrets(context.Background(), projectID); err != nil {
-				return err
+			rows := make([][]string, len(secrets))
+			for i, sec := range secrets {
+				rows[i] = row(sec)
 			}
+			render(headers, rows, secrets)
+			return nil
 		}
-		rows := make([][]string, len(secrets))
-		for i, sec := range secrets {
-			rows[i] = []string{secretDisplayName(sec), secretOwner(sec), secretUsers(sec)}
-		}
-		render([]string{"NAME", "MANAGED BY", "USED BY"}, rows, secrets)
-		return nil
+		return scopedList[*client.Secret]{
+			what: "secrets", project: c.ListProjectSecrets, org: c.ListSecretsInOrg,
+			projectID: func(sec *client.Secret) string { return sec.ProjectID },
+			headers:   headers,
+			row:       row,
+		}.run(cmd)
 	},
 }
 
@@ -366,8 +368,10 @@ func init() {
 	// The scope flag is spelled as `iam list` spells it. A local --org bool
 	// shadowed the root's --org <id>, so `fpcloud --org yqw secret list` read
 	// yqw as a command.
-	secretListCmd.Flags().String("on", "", "organization, to list the organization's secrets instead of the project's")
+	secretListCmd.Flags().String("on", "", "organization, to list the organization's own secrets instead of the project's")
 	secretGetCmd.Flags().Bool("reveal", false, "Include the secret's value (audited)")
+	addOrgWideFlag(secretListCmd)
+	secretListCmd.MarkFlagsMutuallyExclusive("on", "org-wide")
 	secretCmd.AddCommand(secretCreateCmd, secretGetCmd, secretAccessCmd, secretListCmd, secretUpdateCmd, secretDeleteCmd)
 	rootCmd.AddCommand(secretCmd)
 }

@@ -88,35 +88,17 @@ var federationGithubAddCmd = &cobra.Command{
 var federationListCmd = &cobra.Command{
 	Use:     "list",
 	Aliases: []string{"ls"},
-	Short:   "List OIDC federation trust bindings for a project",
+	Short:   "List the OIDC federation trust bindings in the current project, or in every project with --org-wide",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		projectID, err := requireProject()
-		if err != nil {
-			return err
-		}
-
 		c := getClient()
-		var bindings []*client.TrustBinding
-		withSpinner("Fetching trust bindings...", func() {
-			bindings, err = c.ListTrustBindings(cmd.Context(), projectID)
-		})
-		if err != nil {
-			return err
-		}
-
-		headers := []string{"ID", "ISSUER", "AUDIENCE", "SUBJECT", "TTL"}
-		var rows [][]string
-		for _, b := range bindings {
-			rows = append(rows, []string{
-				b.ID,
-				shortIssuer(b.Issuer),
-				b.Audience,
-				b.SubjectPattern,
-				fmt.Sprintf("%ds", b.TokenTTLSeconds),
-			})
-		}
-		render(headers, rows, bindings)
-		return nil
+		return scopedList[*client.TrustBinding]{
+			what: "trust bindings", project: c.ListTrustBindings, org: c.ListTrustBindingsInOrg,
+			projectID: func(b *client.TrustBinding) string { return b.ProjectID },
+			headers:   []string{"ID", "ISSUER", "AUDIENCE", "SUBJECT", "TTL"},
+			row: func(b *client.TrustBinding) []string {
+				return []string{b.ID, shortIssuer(b.Issuer), b.Audience, b.SubjectPattern, fmt.Sprintf("%ds", b.TokenTTLSeconds)}
+			},
+		}.run(cmd)
 	},
 }
 
@@ -160,6 +142,7 @@ func init() {
 	federationGithubAddCmd.Flags().Int("ttl", 900, "Lifetime of minted tokens, in seconds (at most 43200, 12 hours)")
 
 	federationGithubCmd.AddCommand(federationGithubAddCmd)
+	addOrgWideFlag(federationListCmd)
 	federationCmd.AddCommand(federationGithubCmd, federationListCmd, federationRemoveCmd)
 	rootCmd.AddCommand(federationCmd)
 }

@@ -387,9 +387,11 @@ func (c *Client) GetMe(ctx context.Context) (*MeResponse, error) {
 // Nil when the registry could not size this repository; Error says why. An
 // unsized repository is not a zero-sized one.
 type RegistryRepository struct {
-	Name  string `json:"name"`
-	Bytes *int64 `json:"bytes"`
-	Error string `json:"error,omitempty"`
+	Name string `json:"name"`
+	// ProjectID is the project the repository belongs to.
+	ProjectID string `json:"project_id"`
+	Bytes     *int64 `json:"bytes"`
+	Error     string `json:"error,omitempty"`
 }
 
 // RegistryTagList is the set of image tags for one repository.
@@ -1726,6 +1728,157 @@ func (c *Client) ListProjectSecrets(ctx context.Context, projectID string) ([]*S
 		return nil, err
 	}
 	var out []*Secret
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// The lists below are a project's own list, joined over every project of the
+// organization the caller reaches: each row is what that project's list
+// answers and carries the project's id, and a project whose list the caller
+// may not read adds none.
+
+// ListAppsInOrg lists the apps of every project in an organization.
+func (c *Client) ListAppsInOrg(ctx context.Context, orgID string) ([]*App, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/apps", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []*App
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListPostgresInOrg lists the Postgres instances of every project in an organization.
+func (c *Client) ListPostgresInOrg(ctx context.Context, orgID string) ([]*Postgres, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/postgres", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Postgres
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListBucketsInOrg lists the buckets, websites among them of every project in an organization.
+func (c *Client) ListBucketsInOrg(ctx context.Context, orgID string) ([]*Bucket, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/buckets", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Bucket
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListJobsInOrg lists the scheduled jobs of every project in an organization.
+func (c *Client) ListJobsInOrg(ctx context.Context, orgID string) ([]*Job, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/jobs", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Job
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListRunnersInOrg lists the CI runners of every project in an organization.
+func (c *Client) ListRunnersInOrg(ctx context.Context, orgID string) ([]*Runner, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/runners", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Runner
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListDomainsInOrg lists the hostnames of every project in an organization.
+func (c *Client) ListDomainsInOrg(ctx context.Context, orgID string) ([]DomainStatus, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/domains", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []DomainStatus
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListFirewallsInOrg lists the firewalls of every project in an organization.
+func (c *Client) ListFirewallsInOrg(ctx context.Context, orgID string) ([]*Firewall, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/firewalls", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Firewall
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListRepositoriesInOrg lists the image repositories of every project in an organization.
+func (c *Client) ListRepositoriesInOrg(ctx context.Context, orgID string) ([]RegistryRepository, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/repositories", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []RegistryRepository
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListTrustBindingsInOrg lists the OIDC federation trust bindings of every project in an organization.
+func (c *Client) ListTrustBindingsInOrg(ctx context.Context, orgID string) ([]*TrustBinding, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/federation", nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []*TrustBinding
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListSecretsInOrg lists the organization's own secrets and those of every
+// project in it. ListOrgSecrets is the organization's own alone.
+func (c *Client) ListSecretsInOrg(ctx context.Context, orgID string) ([]*Secret, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/secrets"+encodeQuery(OrgScopeQuery{Include: IncludeProjects}), nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []*Secret
+	if err := c.do(httpReq, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// ListServiceAccountsInOrg lists the organization's own service accounts and
+// those of every project in it. ListOrgServiceAccounts is the organization's
+// own alone.
+func (c *Client) ListServiceAccountsInOrg(ctx context.Context, orgID string) ([]*ServiceAccount, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodGet, "/api/v1/orgs/"+orgID+"/service-accounts"+encodeQuery(OrgScopeQuery{Include: IncludeProjects}), nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []*ServiceAccount
 	if err := c.do(httpReq, &out); err != nil {
 		return nil, err
 	}

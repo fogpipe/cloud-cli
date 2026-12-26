@@ -172,30 +172,25 @@ what the file says.`,
 
 var firewallListCmd = &cobra.Command{
 	Use:     "list",
-	Short:   "List the project's firewalls",
+	Short:   "List the firewalls in the current project, or in every project with --org-wide",
 	Aliases: []string{"ls"},
 	Args:    cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		projectID, err := requireProject()
-		if err != nil {
-			return err
-		}
-		firewalls, err := getClient().ListFirewalls(cmd.Context(), projectID)
-		if err != nil {
-			return err
-		}
-		rows := make([][]string, len(firewalls))
-		for i, fw := range firewalls {
-			rows[i] = []string{
-				fw.Name,
-				firewallAction(fw.DefaultAction),
-				strconv.Itoa(len(fw.Rules)),
-				strconv.Itoa(fw.Revision),
-				firewallTargetNames(fw.Targets),
-			}
-		}
-		render([]string{"NAME", "DEFAULT", "RULES", "REVISION", "ATTACHED TO"}, rows, firewalls)
-		return nil
+		c := getClient()
+		return scopedList[*client.Firewall]{
+			what: "firewalls", project: c.ListFirewalls, org: c.ListFirewallsInOrg,
+			projectID: func(fw *client.Firewall) string { return fw.ProjectID },
+			headers:   []string{"NAME", "DEFAULT", "RULES", "REVISION", "ATTACHED TO"},
+			row: func(fw *client.Firewall) []string {
+				return []string{
+					fw.Name,
+					firewallAction(fw.DefaultAction),
+					strconv.Itoa(len(fw.Rules)),
+					strconv.Itoa(fw.Revision),
+					firewallTargetNames(fw.Targets),
+				}
+			},
+		}.run(cmd)
 	},
 }
 
@@ -1366,6 +1361,7 @@ func init() {
 	}
 
 	firewallRuleCmd.AddCommand(firewallRuleCreateCmd, firewallRuleUpdateCmd, firewallRuleDeleteCmd)
+	addOrgWideFlag(firewallListCmd)
 	firewallCmd.AddCommand(firewallCreateCmd, firewallListCmd, firewallGetCmd, firewallUpdateCmd, firewallDeleteCmd, firewallRevisionsCmd, firewallRollbackCmd, firewallTestCmd, firewallRuleCmd)
 	rootCmd.AddCommand(firewallCmd)
 }

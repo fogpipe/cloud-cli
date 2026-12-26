@@ -512,29 +512,27 @@ func checkRollbackTarget(versions []*client.WebsiteVersion, target int) error {
 var websiteListCmd = &cobra.Command{
 	Use:     "list",
 	Aliases: []string{"ls"},
-	Short:   "List the current project's websites",
+	Short:   "List the websites in the current project, or in every project with --org-wide",
 	RunE: func(cmd *cobra.Command, args []string) error {
-		projectID, err := requireProject()
-		if err != nil {
-			return err
-		}
 		c := getClient()
-		buckets, err := c.ListBuckets(context.Background(), projectID)
-		if err != nil {
-			return err
-		}
-		sites := make([]*client.Bucket, 0, len(buckets))
-		for _, b := range buckets {
-			if b.WebsiteEnabled {
-				sites = append(sites, b)
+		websites := func(list func(context.Context, string) ([]*client.Bucket, error)) func(context.Context, string) ([]*client.Bucket, error) {
+			return func(ctx context.Context, id string) ([]*client.Bucket, error) {
+				buckets, err := list(ctx, id)
+				sites := make([]*client.Bucket, 0, len(buckets))
+				for _, b := range buckets {
+					if b.WebsiteEnabled {
+						sites = append(sites, b)
+					}
+				}
+				return sites, err
 			}
 		}
-		rows := make([][]string, len(sites))
-		for i, b := range sites {
-			rows[i] = []string{b.Name, dashIfEmpty(b.URL)}
-		}
-		render([]string{"NAME", "URL"}, rows, sites)
-		return nil
+		return scopedList[*client.Bucket]{
+			what: "websites", project: websites(c.ListBuckets), org: websites(c.ListBucketsInOrg),
+			projectID: func(b *client.Bucket) string { return b.ProjectID },
+			headers:   []string{"NAME", "URL"},
+			row:       func(b *client.Bucket) []string { return []string{b.Name, dashIfEmpty(b.URL)} },
+		}.run(cmd)
 	},
 }
 
@@ -966,6 +964,7 @@ func init() {
 	websiteDeleteCmd.Flags().BoolP("yes", "y", false, "Skip confirmation prompt")
 
 	websiteDomainCmd.AddCommand(websiteDomainAddCmd, websiteDomainListCmd, websiteDomainStatusCmd, websiteDomainRemoveCmd)
+	addOrgWideFlag(websiteListCmd)
 	websiteCmd.AddCommand(websiteCreateCmd, websiteDeployCmd, websiteListCmd, websiteShowCmd, websiteUpdateCmd, websiteRollbackCmd, websiteVersionsCmd, websiteLogsCmd, websiteDeleteCmd, websiteDomainCmd)
 	rootCmd.AddCommand(websiteCmd)
 }

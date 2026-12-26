@@ -493,35 +493,27 @@ func securityContextFromFlags(cmd *cobra.Command) *client.SecurityContext {
 
 var appListCmd = &cobra.Command{
 	Use:     "list",
-	Short:   "List all apps in the current project",
+	Short:   "List the apps in the current project, or in every project with --org-wide",
 	Aliases: []string{"ls"},
 	RunE: func(cmd *cobra.Command, args []string) error {
-		projectID, err := requireProject()
-		if err != nil {
-			return err
-		}
-
-		c := getClient()
-		apps, err := c.ListApps(context.Background(), projectID)
-		if err != nil {
-			return err
-		}
-
-		showID, _ := cmd.Flags().GetBool("show-id")
-		rows := make([][]string, len(apps))
-		for i, a := range apps {
-			row := []string{a.Name, a.Image, a.Type, ingressDisplay(a), renderStatus(a.Status), a.URL}
-			if showID {
-				row = append([]string{a.ID}, row...)
-			}
-			rows[i] = row
-		}
 		headers := []string{"NAME", "IMAGE", "TYPE", "INGRESS", "STATUS", "URL"}
+		showID, _ := cmd.Flags().GetBool("show-id")
 		if showID {
 			headers = append([]string{"ID"}, headers...)
 		}
-		render(headers, rows, apps)
-		return nil
+		c := getClient()
+		return scopedList[*client.App]{
+			what: "apps", project: c.ListApps, org: c.ListAppsInOrg,
+			projectID: func(a *client.App) string { return a.ProjectID },
+			headers:   headers,
+			row: func(a *client.App) []string {
+				row := []string{a.Name, a.Image, a.Type, ingressDisplay(a), renderStatus(a.Status), a.URL}
+				if showID {
+					row = append([]string{a.ID}, row...)
+				}
+				return row
+			},
+		}.run(cmd)
 	},
 }
 
@@ -2131,6 +2123,7 @@ func init() {
 
 	appCVEsCmd.Flags().String("min-severity", "", minSeverityUsage)
 
+	addOrgWideFlag(appListCmd)
 	appCmd.AddCommand(appCreateCmd, appListCmd, appGetCmd, appDeployCmd, appReconcileCmd, appRestartCmd, appUpgradeCmd, appUpdateCmd, appDeleteCmd, appLogsCmd, appEventsCmd, appScaleCmd, appSetRoutesCmd, appSetMountsCmd, appSetProbesCmd, appRollbackCmd, appVersionCmd, appCVEsCmd, appIdentityCmd, appIdentityTokenCmd, appDeploymentsCmd, appExecCmd)
 	appExecCmd.Flags().String("container", "", "Container to run in (default: the pod's first)")
 	appExecCmd.Flags().Bool("tty", false, "Allocate a TTY (needs a terminal on stdin)")
