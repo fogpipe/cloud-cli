@@ -26,8 +26,8 @@ storage in bytes, instances and objects as counts, HTTP requests per hour.
 With --org-wide, ALLOWED is the organization's bound and COUNTED what that
 bound counts now, the number a create is refused by, with what it counts:
 "booked" on CPU, memory, storage and instances, which is what may run at once
-(every app at its max scale, every runner at its max runners, every instance
-at its instances); "stored" on object storage, the registry, backups and
+(every app at its max scale, every runner at its max runners, every Postgres
+instance at its size); "stored" on object storage, the registry, backups and
 objects, as last measured; "written" on logs. A project shows BOOKED, its own
 part of what the bound counts, and says when its organization is at or near a
 bound; an owner asks for more with ` + "`fpcloud org quota request`" + `.
